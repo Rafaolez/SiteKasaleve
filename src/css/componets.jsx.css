@@ -1,6 +1,6 @@
 .Testando{
-    background-color: red;
+    background-color: var(--button-primary);
 }
 p{
-    color: blue;
+    color: var(--color-text);
     font-size: 20px;}

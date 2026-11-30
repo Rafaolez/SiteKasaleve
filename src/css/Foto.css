@@ -180,7 +180,7 @@
 }
 
 h3{ /*isso é o título da foto/Descricao*/
-  color: white;
+  color: var(--brand-light);
 }
 
 /* Obriga TUDO que for colocado dentro da galeria a não ultrapassar 100% da coluna */

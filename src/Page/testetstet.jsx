@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react';
 import '../css/Orcamneto.css';
-import BTNVolta from "../components/BTNVolta";
+import MenuPage from "../components/MenuPage";
 import ProdutosAPILocal from '../assets/ProdutosAPILocal';
 import ProdutosApiLocalLojista from '../assets/ProdutosApiLocalLojista';
+
 
 import MostruarioPintura from '../assets/MostruarioPintura';
 import MostruarioCordas from '../assets/MostruarioCorda';
@@ -127,18 +128,18 @@ function temVariacaoParaTampo(produto, tampo) {
 // ════════════════════════════════════════════════════════
 const ProdutoCard = memo(function ProdutoCard({ produto, onClick }) {
   return (
-    <div className="modal-card" onClick={() => onClick(produto)}>
-      <div className="modal-card__img">
+    <button type="button" className="modal-card" onClick={() => onClick(produto)}>
+      <span className="modal-card__img">
         {produto.img
-          ? <img src={produto.img} alt={produto.nome} className="modal-card__img-el" loading="lazy" decoding="async" />
+          ? <img src={produto.img} alt="" className="modal-card__img-el" loading="lazy" decoding="async" />
           : <span className="modal-card__emoji">{iconesCategoria[produto.status] || '📦'}</span>
         }
-      </div>
-      <div className="modal-card__body">
-        <p className="modal-card__nome">{produto.nome}</p>
-        <p className="modal-card__status">{iconesCategoria[produto.status] || ''} {produto.status}</p>
-      </div>
-    </div>
+      </span>
+      <span className="modal-card__body">
+        <span className="modal-card__nome">{produto.nome}</span>
+        <span className="modal-card__status">{iconesCategoria[produto.status] || ''} {produto.status}</span>
+      </span>
+    </button>
   );
 });
 
@@ -146,6 +147,7 @@ const ProdutoCard = memo(function ProdutoCard({ produto, onClick }) {
 //  MODAL SELETOR DE PRODUTO
 // ════════════════════════════════════════════════════════
 function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, listaProdutos }) {
+  const dialogRef = useRef(null);
   const [step, setStep] = useState('grid');
   const [busca, setBusca] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('Todos');
@@ -155,6 +157,13 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   const [qtd, setQtd] = useState(1);
   const [selecoesCor, setSelecoesCor] = useState({});
   const [abaCor, setAbaCor] = useState('pintura');
+
+  useEffect(() => {
+    if (!aberto) return;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [aberto]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -268,15 +277,19 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   if (!aberto) return null;
 
   return (
-    <div className="orc-modal-overlay" onClick={onFechar}>
-      <MenuDeLado/>
-      <div className="modal-box" onClick={e => e.stopPropagation()}>
+    <dialog
+      ref={dialogRef}
+      className="orc-produto-dialog"
+      aria-labelledby="orc-produto-dialog-titulo"
+      onClick={e => { if (e.target === e.currentTarget) onFechar(); }}
+      onCancel={e => { e.preventDefault(); onFechar(); }}
+    >
         <div className="orc-modal-header">
           <div>
             <p className="orc-modal-eyebrow">Kasaleve</p>
-            <h2 className="orc-modal-title">{step === 'grid' ? 'Selecionar Produto' : produtoSel?.nome}</h2>
+            <h2 id="orc-produto-dialog-titulo" className="orc-modal-title">{step === 'grid' ? 'Selecionar Produto' : produtoSel?.nome}</h2>
           </div>
-          <button className="modal-close-btn" onClick={onFechar}>✕</button>
+          <button className="modal-close-btn" aria-label="Fechar seletor de produtos" onClick={onFechar}>✕</button>
         </div>
 
         {step === 'grid' ? (
@@ -424,8 +437,7 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
             </div>
           </>
         )}
-      </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -435,11 +447,10 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
 function EtapaClienteExiste({ onSim, onNao }) {
   return (
     <div className="orc-bg">
-      <BTNVolta />
+      <MenuDeLado/>
       <div className="orc-gate">
         <div className="orc-gate__logo">
-          <span className="orc-logo__name">kasaleve</span>
-          <span className="orc-logo__tag">projeto • conforto</span>
+          <img className="orc-logo" src="/Imagens/LogoKasaLevePreto.png" alt="Kasaleve" />
         </div>
         <div className="orc-gate__card">
           <h2>Novo Orçamento</h2>
@@ -629,7 +640,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             min="0"
             value={unitario || 0}
             onChange={e => onUpdateItem(item.id, 'unitarioPadrao', Number(e.target.value))}
-            style={{ textAlign: 'right', width: '100%', border: '1px solid #eee', borderRadius: '4px', padding: '4px' }}
+            style={{ textAlign: 'right', width: '100%', border: '1px solid var(--brand-light)', borderRadius: '4px', padding: '4px' }}
           />
         )}
       </td>
@@ -646,23 +657,39 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
 // ════════════════════════════════════════════════════════
 //  TELA PRINCIPAL — Orçamento
 // ════════════════════════════════════════════════════════
-function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
+const CAMPOS_CLIENTE_ORCAMENTO = [
+  { nome: 'nome', label: 'Nome', larguraTotal: true },
+  { nome: 'telefone', label: 'Telefone', tipo: 'tel' },
+  { nome: 'email', label: 'E-mail', tipo: 'email' },
+  { nome: 'cpf', label: 'CPF/CNPJ' },
+  { nome: 'ie', label: 'IE/RG' },
+  { nome: 'endereco', label: 'Endereço', larguraTotal: true },
+  { nome: 'numero', label: 'Número' },
+  { nome: 'complemento', label: 'Complemento' },
+  { nome: 'bairro', label: 'Bairro' },
+  { nome: 'cep', label: 'CEP', maxLength: 9 },
+  { nome: 'cidade', label: 'Cidade' },
+  { nome: 'estado', label: 'Estado', maxLength: 2 },
+  { nome: 'vendedora', label: 'Vendedora' },
+];
+
+function TelaOrcamento({ clienteInicial, onVoltar }) {
   const [numero] = useState(gerarNumero);
   const [dataEmissao] = useState(new Date().toLocaleDateString('pt-BR'));
   const [observacoes, setObs] = useState('');
   const [descontoPerc, setDescontoPerc] = useState(0);
   const [perfilId, setPerfilId] = useState('padrao');
-  const [clientes] = useState(API_CLIENTES);
-  const [clienteId, setClienteId] = useState(clienteExistente ? String(clienteExistente.id) : '');
-  const [dadosCliente, setDadosCliente] = useState(clienteInicial || CLIENTE_VAZIO);
+  const [clienteId, setClienteId] = useState(clienteInicial?.id);
+  const [dadosCliente, setDadosCliente] = useState(() => ({ ...CLIENTE_VAZIO, ...clienteInicial }));
   const [itens, setItens] = useState(() => [ITEM_VAZIO()]);
   const [editandoItemId, setEditandoItemId] = useState(null);
 
-  useEffect(() => {
-    if (!clienteId) return;
-    const c = clientes.find(c => c.id === Number(clienteId));
-    if (c) setDadosCliente(c);
-  }, [clienteId, clientes]);
+  function trocarCliente(event) {
+    const cliente = API_CLIENTES.find(c => c.id === Number(event.target.value));
+    if (!cliente) return;
+    setClienteId(cliente.id);
+    setDadosCliente({ ...CLIENTE_VAZIO, ...cliente });
+  }
 
   useEffect(() => { setItens([ITEM_VAZIO()]); }, [perfilId]);
 
@@ -759,13 +786,14 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
     grayRow('CONTATO:', dadosCliente.telefone, L, halfW);
     grayRow('VENDEDORA:', dadosCliente.vendedora, L + halfW + 2, halfW); y += rowH + 8;
 
-        // ── Colunas ──
-    const c1 = L, c2 = c1 + 32, c6 = R, c5 = c6 - 25, c4 = c5 - 25, c3 = c4 - 18;
+    // ── Colunas ──
+    const c1 = L, c2 = c1 + 28, c6 = R, c5 = c6 - 34, c4 = c5 - 30, c3 = c4 - 14;
     const headerH = 10;
     doc.setFillColor(60, 60, 60); doc.rect(c1, y, c6 - c1, headerH, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
     doc.text('ITEM', c1 + 2, y + 6.5); doc.text('DESCRIÇÃO', c2 + 2, y + 6.5);
-    doc.text('QTD', c3 + 2, y + 6.5); doc.text('VALOR UNIT.', c4 + 2, y + 6.5);
+    doc.text('QTD', c4 - 2, y + 6.5, { align: 'right' });
+    doc.text('VALOR UNIT.', c5 - 2, y + 6.5, { align: 'right' });
     doc.text('VALOR TOTAL', c6 - 2, y + 6.5, { align: 'right' }); y += headerH;
     doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal');
 
@@ -778,6 +806,18 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
     const topPad = 7;
     const bottomPad = 5;
     const lineH = 5.5;
+    const imgSize = 24;
+    const bodyFontSize = 11;
+    const paddingValor = 2;
+    doc.setFontSize(bodyFontSize);
+
+    const escreverValor = (texto, inicio, fim, linhaY) => {
+      const largura = fim - inicio - 2 * paddingValor;
+      const larguraTexto = doc.getTextWidth(texto);
+      if (larguraTexto > largura) doc.setFontSize(bodyFontSize * largura / larguraTexto);
+      doc.text(texto, fim - paddingValor, linhaY, { align: 'right' });
+      doc.setFontSize(bodyFontSize);
+    };
 
     for (let i = 0; i < itens.length; i++) {
       const item = itens[i];
@@ -786,7 +826,6 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
       const totalItem = Number(item.qtd) * unitario;
       const descLines = doc.splitTextToSize(descCompleta || '-', (c3 - c2) - 6);
 
-      const imgSize = 28;
       const alturaTexto = descLines.length * lineH + topPad + bottomPad;
       const alturaImagem = imgSize + 6;
       const rowHgt = Math.max(14, alturaTexto, alturaImagem);
@@ -801,21 +840,20 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
           if (imgData) {
             const format = imgData.includes('png') ? 'PNG' : 'JPEG';
             const imgY = y + (rowHgt - imgSize) / 2;
-            doc.addImage(imgData, format, c1 + 1.5, imgY, imgSize, imgSize);
+            const imgX = c1 + (c2 - c1 - imgSize) / 2;
+            doc.addImage(imgData, format, imgX, imgY, imgSize, imgSize);
           }
         } catch (err) { console.error("Erro ao adicionar imagem ao PDF:", err); }
       }
 
       // Descrição alinhada ao topo
-      doc.setFontSize(11);
       doc.text(descLines, c2 + 3, y + topPad);
 
       // Valores alinhados ao topo (não centralizados — evita desalinhamento entre linhas)
       const valY = y + topPad + 1;
-      doc.setFontSize(11);
-      doc.text(String(item.qtd), c3 + 2, valY);
-      doc.text(fmtBRL(unitario), c4 + 2, valY);
-      doc.text(fmtBRL(totalItem), c6 - 2, valY, { align: 'right' });
+      escreverValor(String(item.qtd), c3, c4, valY);
+      escreverValor(fmtBRL(unitario), c4, c5, valY);
+      escreverValor(fmtBRL(totalItem), c5, c6, valY);
 
       lineCols(y, rowHgt); y += rowHgt;
       if (y > 240) { doc.addPage(); y = 20; }
@@ -823,10 +861,12 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
 
     // ── Caixa cinza: SUBTOTAL (antes dos termos) ──
     y += 6;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('SUBTOTAL:', c4, y + 6);
-    doc.setFillColor(225, 225, 225); doc.rect(c6 - 55, y, 55, 9, 'F');
-    doc.setDrawColor(150); doc.rect(c6 - 55, y, 55, 9);
-    doc.text(fmtBRL(totalProdutos), c6 - 52, y + 6); y += 18;
+    const subtotalX = c6 - 55;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text('SUBTOTAL:', subtotalX - 3, y + 6, { align: 'right' });
+    doc.setFillColor(225, 225, 225); doc.rect(subtotalX, y, 55, 9, 'F');
+    doc.setDrawColor(150); doc.rect(subtotalX, y, 55, 9);
+    doc.text(fmtBRL(totalProdutos), subtotalX + 3, y + 6); y += 18;
 
     const colDivisor = L + 55;
     doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(L, y, R - L, 8);
@@ -1155,8 +1195,7 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
         {/* CABEÇALHO */}
         <div className="orc-header">
           <div className="orc-logo">
-            <span className="orc-logo__name">kasaleve<span className="orc-logo__dot">.</span></span>
-            <span className="orc-logo__tag">projeto • conforto</span>
+            <img src="/Imagens/LogoKasaLevePreto.png" alt="Kasaleve" className="orc-logoDoc" />
             <div className="orc-logo__underline"></div>
           </div>
           <div className="orc-empresa-info">
@@ -1191,57 +1230,35 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
         </div>
 
         {/* CLIENTE */}
-        <div className="orc-cliente-bloco">
-          {clienteExistente && (
+        <section className="orc-cliente-bloco orc-cliente-edicao" aria-labelledby="orc-cliente-titulo">
+          <h2 id="orc-cliente-titulo" className="orc-form-title">Dados do cliente</h2>
+          <p className="orc-section__hint">Os dados podem ser ajustados para este orçamento.</p>
+          {clienteId != null && (
             <div className="orc-select-cliente">
-              <div className="orc-row">
-                <label>Cliente</label>
-                <select value={clienteId} onChange={e => setClienteId(e.target.value)} className="orc-input" style={{ padding: '4px 6px', border: '1px solid var(--border)', borderRadius: '2px' }}>
-                  <option value="">Selecione...</option>
-                  {clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              <div className="orc-field">
+                <label htmlFor="orc-cliente-cadastrado">Cliente cadastrado</label>
+                <select id="orc-cliente-cadastrado" className="orc-input" value={clienteId} onChange={trocarCliente}>
+                  {API_CLIENTES.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               </div>
             </div>
           )}
-          <div className="orc-row orc-row--gray">
-            <label>Nome</label>
-            <input value={dadosCliente.nome} onChange={setDado('nome')} placeholder="Nome do cliente" />
+          <div className="orc-cliente-grid">
+            {CAMPOS_CLIENTE_ORCAMENTO.map(({ nome, label, tipo, maxLength, larguraTotal }) => (
+              <div key={nome} className={larguraTotal ? 'orc-field w-full' : 'orc-field'}>
+                <label htmlFor={`orc-cliente-${nome}`}>{label}</label>
+                <input
+                  id={`orc-cliente-${nome}`}
+                  className="orc-input"
+                  type={tipo || 'text'}
+                  maxLength={maxLength}
+                  value={dadosCliente[nome] ?? ''}
+                  onChange={setDado(nome)}
+                />
+              </div>
+            ))}
           </div>
-          <div className="orc-row">
-            <label>Endereço</label>
-            <input value={dadosCliente.endereco} onChange={setDado('endereco')} placeholder="Rua, Av..." />
-          </div>
-          <div className="orc-row-split">
-            <div className="orc-row orc-row--half orc-row--gray">
-              <label>Cidade</label>
-              <input value={dadosCliente.cidade} onChange={setDado('cidade')} placeholder="Cidade" />
-            </div>
-            <div className="orc-row orc-row--half orc-row--gray">
-              <label>Estado</label>
-              <input value={dadosCliente.estado} onChange={setDado('estado')} placeholder="UF" maxLength={2} />
-            </div>
-          </div>
-          <div className="orc-row-split">
-            <div className="orc-row orc-row--half">
-              <label>CPF/CNPJ</label>
-              <input value={dadosCliente.cpf} onChange={setDado('cpf')} placeholder="000.000.000-00" />
-            </div>
-            <div className="orc-row orc-row--half">
-              <label>IE/RG</label>
-              <input value={dadosCliente.ie} onChange={setDado('ie')} placeholder="" />
-            </div>
-          </div>
-          <div className="orc-row-split">
-            <div className="orc-row orc-row--half orc-row--gray">
-              <label>Telefone</label>
-              <input value={dadosCliente.telefone} onChange={setDado('telefone')} placeholder="(00) 00000-0000" />
-            </div>
-            <div className="orc-row orc-row--half orc-row--gray">
-              <label>Vendedora</label>
-              <input value={dadosCliente.vendedora} onChange={setDado('vendedora')} placeholder="Nome da vendedora" />
-            </div>
-          </div>
-        </div>
+        </section>
 
         {/* TABELA DE ITENS */}
         <div className="orc-section">
@@ -1372,9 +1389,13 @@ function TelaOrcamento({ clienteInicial, clienteExistente, onVoltar }) {
 //  COMPONENTE PRINCIPAL (roteamento interno)
 // ════════════════════════════════════════════════════════
 export default function Orcamento() {
-  const [etapa, setEtapa] = useState('gate'); // gate | novo | principal
-  const [clienteNovo, setClienteNovo] = useState(null);
-  const [clienteExistente, setClienteExistente] = useState(null);
+  const [etapa, setEtapa] = useState('gate');
+  const [clienteInicial, setClienteInicial] = useState(null);
+
+  function iniciarOrcamento(cliente) {
+    setClienteInicial(cliente);
+    setEtapa('principal');
+  }
 
   if (etapa === 'gate') {
     return (
@@ -1396,10 +1417,10 @@ export default function Orcamento() {
             {API_CLIENTES.map(c => (
               <button
                 key={c.id}
-                onClick={() => { setClienteExistente(c); setEtapa('principal'); }}
+                onClick={() => iniciarOrcamento(c)}
                 style={{
                   padding: '12px 16px', border: '1px solid var(--border)', borderRadius: 6,
-                  background: '#fff', cursor: 'pointer', textAlign: 'left',
+                  background: 'var(--brand-light)', cursor: 'pointer', textAlign: 'left',
                   fontFamily: 'var(--font)', fontSize: 13, transition: 'border-color .15s',
                 }}
                 onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent)'}
@@ -1420,7 +1441,7 @@ export default function Orcamento() {
   if (etapa === 'novo') {
     return (
       <EtapaNovoCliente
-        onContinuar={(dados) => { setClienteNovo(dados); setEtapa('principal'); }}
+        onContinuar={iniciarOrcamento}
         onVoltar={() => setEtapa('gate')}
       />
     );
@@ -1428,8 +1449,7 @@ export default function Orcamento() {
 
   return (
     <TelaOrcamento
-      clienteInicial={clienteNovo}
-      clienteExistente={clienteExistente}
+      clienteInicial={clienteInicial}
       onVoltar={() => setEtapa('gate')}
     />
   );

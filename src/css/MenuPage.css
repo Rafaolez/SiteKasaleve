@@ -16,7 +16,7 @@
   top: 0;
   backdrop-filter: blur(10px); /* Efeito vidro ao rolar a página */
   -webkit-backdrop-filter: blur(10px);
-  background: rgba(253, 252, 250, 0.95); /* Transparência sutil para o vidro funcionar */
+  background: rgba(var(--brand-light-rgb), 0.95); /* Transparência sutil para o vidro funcionar */
 }
 
 /* ── Botão Voltar ── */
@@ -97,7 +97,7 @@
   border-color: var(--color-accent);
   color: var(--color-surface);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(192, 88, 48, 0.2);
+  box-shadow: 0 2px 8px rgba(var(--brand-red-rgb), 0.2);
 }
 
 .mp-nav-link--active:hover {

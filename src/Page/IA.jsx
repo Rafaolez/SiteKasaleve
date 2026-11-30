@@ -19,10 +19,10 @@ const LEADS_MOCK = [
 ];
 
 const BARRAS_MOCK = [
-  { label: 'Preço', valor: 45, cor: '#4f46e5', icone: '💰' },
-  { label: 'Prazo', valor: 25, cor: '#059669', icone: '📦' },
-  { label: 'Desconto', valor: 15, cor: '#d97706', icone: '🏷️' },
-  { label: 'Catálogo', valor: 15, cor: '#2563eb', icone: '📄' },
+  { label: 'Preço', valor: 45, cor: 'var(--brand-black)', icone: '💰' },
+  { label: 'Prazo', valor: 25, cor: 'var(--brand-black)', icone: '📦' },
+  { label: 'Desconto', valor: 15, cor: 'var(--brand-black)', icone: '🏷️' },
+  { label: 'Catálogo', valor: 15, cor: 'var(--brand-black)', icone: '📄' },
 ];
 
 const LINHA_MOCK = [
@@ -31,13 +31,13 @@ const LINHA_MOCK = [
 ];
 
 const CATEGORIAS = [
-  { value: 'saudacao', label: 'Saudação', cor: '#4f46e5' },
-  { value: 'preco', label: 'Preço', cor: '#059669' },
-  { value: 'prazo', label: 'Prazo/Entrega', cor: '#d97706' },
-  { value: 'desconto', label: 'Desconto', cor: '#dc2626' },
-  { value: 'catalogo', label: 'Catálogo', cor: '#2563eb' },
-  { value: 'produto', label: 'Produto', cor: '#7c3aed' },
-  { value: 'outro', label: 'Outro', cor: '#6b7280' },
+  { value: 'saudacao', label: 'Saudação', cor: 'var(--brand-red)' },
+  { value: 'preco', label: 'Preço', cor: 'var(--brand-red)' },
+  { value: 'prazo', label: 'Prazo/Entrega', cor: 'var(--brand-red)' },
+  { value: 'desconto', label: 'Desconto', cor: 'var(--brand-red)' },
+  { value: 'catalogo', label: 'Catálogo', cor: 'var(--brand-red)' },
+  { value: 'produto', label: 'Produto', cor: 'var(--brand-red)' },
+  { value: 'outro', label: 'Outro', cor: 'var(--gray-600)' },
 ];
 
 const BASE_INICIAL = [
@@ -219,10 +219,10 @@ export default function GestaoIA() {
           <h3>Volume de Atendimentos (7 dias)</h3>
           <div className="chart-area-box">
             <svg className="svg-chart" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none">
-              <defs><linearGradient id="grad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#4f46e5" stopOpacity="0.2" /><stop offset="100%" stopColor="#4f46e5" stopOpacity="0" /></linearGradient></defs>
+              <defs><linearGradient id="grad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="var(--brand-black)" stopOpacity="0.2" /><stop offset="100%" stopColor="var(--brand-black)" stopOpacity="0" /></linearGradient></defs>
               <polygon points={`${svgPd},${svgH - svgPd} ${polylinePoints} ${svgW - svgPd},${svgH - svgPd}`} fill="url(#grad)" />
-              <polyline points={polylinePoints} fill="none" stroke="#4f46e5" strokeWidth="2.5" strokeLinecap="round" />
-              {pontosLinha.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="3.5" fill="white" stroke="#4f46e5" strokeWidth="2" />)}
+              <polyline points={polylinePoints} fill="none" stroke="var(--brand-black)" strokeWidth="2.5" strokeLinecap="round" />
+              {pontosLinha.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="3.5" fill="var(--brand-light)" stroke="var(--brand-black)" strokeWidth="2" />)}
             </svg>
           </div>
           <div className="chart-labels">{LINHA_MOCK.map((d, i) => <span key={i}>{d.dia}<b>{d.valor}</b></span>)}</div>
@@ -256,7 +256,7 @@ export default function GestaoIA() {
         <div className="leads-list-clean">
           {leadsFiltrados.map(l => (
             <div key={l.id} className={`lead-card-clean ${ativo?.id === l.id ? 'ia-active' : ''}`} onClick={() => selectLead(l)}>
-              <div className="lead-avatar-clean" style={{ background: l.status === 'atendido' ? '#d1fae5' : '#e0e7ff', color: l.status === 'atendido' ? '#059669' : '#4f46e5' }}>
+              <div className="lead-avatar-clean" style={{ background: l.status === 'atendido' ? 'var(--gray-100)' : 'var(--brand-red-tint)', color: l.status === 'atendido' ? 'var(--color-success)' : 'var(--brand-red)' }}>
                 {l.status === 'atendido' ? '✓' : l.nome.charAt(0)}
               </div>
               <div className="lead-info-clean">
@@ -355,7 +355,7 @@ export default function GestaoIA() {
           return (
             <div key={item.id} className={`rule-item-modern ${!item.ativa ? 'disabled' : ''}`}>
               <div className="rule-top">
-                <span className="rule-cat" style={{ color: cat.cor, background: cat.cor + '15' }}>{cat.label}</span>
+                <span className="rule-cat" style={{ color: cat.cor, background: 'var(--gray-100)' }}>{cat.label}</span>
                 <div className="rule-btns">
                   <button onClick={() => setBaseDados(p => p.map(r => r.id === item.id ? { ...r, ativa: !r.ativa } : r))}>{item.ativa ? '⏸' : '▶'}</button>
                   <button onClick={() => editarRegra(item)}>✎</button>

@@ -143,7 +143,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             min="0"
             value={unitario || 0}
             onChange={handleUnitarioChange}
-            style={{ textAlign: 'right', width: '100%', border: '1px solid #eee', borderRadius: '4px', padding: '4px' }}
+            style={{ textAlign: 'right', width: '100%', border: '1px solid var(--brand-light)', borderRadius: '4px', padding: '4px' }}
           />
         )}
       </td>

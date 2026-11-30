@@ -23,9 +23,9 @@
   --blue-bg:      var(--gray-100);
   --purple:       var(--status-purple);
   --purple-bg:    var(--gray-100);
-  --shadow-sm:    0 1px 4px rgba(0,0,0,0.06);
-  --shadow-md:    0 8px 32px rgba(0,0,0,0.10);
-  --shadow-lg:    0 20px 60px rgba(0,0,0,0.16);
+  --shadow-sm:    0 1px 4px rgba(var(--brand-black-rgb), 0.06);
+  --shadow-md:    0 8px 32px rgba(var(--brand-black-rgb), 0.1);
+  --shadow-lg:    0 20px 60px rgba(var(--brand-black-rgb), 0.16);
   --radius:       14px;
   --radius-sm:    8px;
   --sidebar-w:    280px;
@@ -124,7 +124,7 @@ html, body {
   font-size: 12px;
   font-weight: 500;
   text-align: center;
-  border: 1px solid rgba(0,0,0,0.06);
+  border: 1px solid rgba(var(--brand-black-rgb), 0.06);
 }
 
 /* ── Filtros ── */
@@ -222,7 +222,7 @@ html, body {
 }
 .tk-search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(26,26,26,0.06);
+  box-shadow: 0 0 0 3px rgba(var(--brand-black-rgb), 0.06);
 }
 .tk-search input {
   border: none;
@@ -281,10 +281,10 @@ html, body {
 .tk-btn--full    { width: 100%; }
 .tk-btn--primary { background: var(--accent); color: var(--color-surface); box-shadow: var(--shadow-sm); }
 .tk-btn--primary:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow-md); }
-.tk-btn--ghost   { background: none; border: 1px solid var(--border); color: var(--text-muted); }
+.tk-btn--ghost   { background: var(--button-secondary); border: var(--button-border); color: var(--brand-black); }
 .tk-btn--ghost:hover   { border-color: var(--accent); color: var(--accent); }
 .tk-btn--danger  { background: var(--red-bg); color: var(--red); border: 1px solid var(--color-danger-border); }
-.tk-btn--danger:hover  { background: var(--red); color: var(--color-surface); }
+.tk-btn--danger:hover  { background: var(--button-primary-hover); color: var(--button-on-primary); }
 .tk-btn--foco    { background: var(--yellow-bg); color: var(--yellow); border: 1px solid var(--status-yellow); font-weight: 600; }
 .tk-btn--foco:hover    { background: var(--yellow); color: var(--color-surface); }
 
@@ -358,7 +358,7 @@ html, body {
   background: var(--blue);
   flex-shrink: 0;
 }
-.tk-cal-mini__day--sel .tk-cal-mini__dot { background: rgba(255,255,255,0.7); }
+.tk-cal-mini__day--sel .tk-cal-mini__dot { background: rgba(var(--brand-light-rgb), 0.7); }
 
 /* ════════════════════════════
    VISTA SEMANA
@@ -667,7 +667,7 @@ html, body {
 .tk-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.45);
+  background: rgba(var(--brand-black-rgb), 0.45);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -777,7 +777,7 @@ html, body {
 .tk-field textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(26,26,26,0.07);
+  box-shadow: 0 0 0 3px rgba(var(--brand-black-rgb), 0.07);
 }
 
 /* recorrência */
@@ -977,7 +977,7 @@ html, body {
   font-size: 13px;
   font-weight: 500;
   text-align: center;
-  border: 1px solid rgba(0,0,0,0.06);
+  border: 1px solid rgba(var(--brand-black-rgb), 0.06);
 }
 
 .tk-foco__list { display: flex; flex-direction: column; gap: 10px; }

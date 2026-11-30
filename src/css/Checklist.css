@@ -1,16 +1,16 @@
 .chk-bg {
   min-height: 100vh;
-  background: #f5f5f0;
+  background: var(--brand-light);
   padding: 24px;
 }
 
 .chk-paper {
   max-width: 720px;
   margin: 0 auto;
-  background: #fff;
+  background: var(--brand-light);
   border-radius: 10px;
   padding: 24px 28px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 10px rgba(var(--brand-black-rgb), 0.06);
 }
 
 .chk-titulo {
@@ -19,7 +19,7 @@
 }
 
 .chk-form-novo {
-  border: 1px solid #e5e5e0;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 24px;
@@ -30,7 +30,7 @@
 
 .chk-input {
   padding: 8px 10px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-border-strong);
   border-radius: 6px;
   font-family: 'Lora', serif;
 }
@@ -42,8 +42,8 @@
 }
 
 .chk-btn-remover {
-  background: #fdecea;
-  color: #b3261e;
+  background: var(--brand-red-tint);
+  color: var(--brand-red);
   border: none;
   border-radius: 50%;
   width: 28px;
@@ -55,16 +55,16 @@
 .chk-btn-add {
   align-self: flex-start;
   background: none;
-  border: 1px dashed #999;
+  border: 1px dashed var(--gray-300);
   border-radius: 6px;
   padding: 6px 12px;
   cursor: pointer;
 }
 
 .chk-btn-salvar {
-  background: #222;
-  color: #fff;
-  border: none;
+  background: var(--button-primary);
+  color: var(--button-on-primary);
+  border: 1px solid transparent;
   border-radius: 6px;
   padding: 10px;
   cursor: pointer;
@@ -73,8 +73,8 @@
 .chk-btn-salvar:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .chk-erro {
-  background: #fdecea;
-  color: #b3261e;
+  background: var(--brand-red-tint);
+  color: var(--brand-red);
   padding: 10px;
   border-radius: 6px;
   margin-bottom: 16px;
@@ -87,7 +87,7 @@
 }
 
 .chk-card {
-  border: 1px solid #e5e5e0;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 14px 16px;
 }
@@ -107,13 +107,13 @@
   border-radius: 12px;
   font-weight: 600;
 }
-.chk-badge-concluido { background: #e6f4ea; color: #1e7e34; }
-.chk-badge-pendente { background: #fff4e0; color: #a15c00; }
+.chk-badge-concluido { background: var(--brand-light); color: var(--brand-red); }
+.chk-badge-pendente { background: var(--brand-red-tint); color: var(--brand-red); }
 
 .chk-btn-excluir {
   background: none;
   border: none;
-  color: #b3261e;
+  color: var(--brand-red);
   cursor: pointer;
   font-size: 13px;
 }
@@ -121,7 +121,7 @@
 .chk-itens { list-style: none; padding: 0; margin: 0; }
 .chk-itens li { padding: 4px 0; }
 .chk-itens label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.chk-item-riscado { text-decoration: line-through; color: #999; }
+.chk-item-riscado { text-decoration: line-through; color: var(--color-text-muted); }
 
 .chk-bloqueado {
   max-width: 480px;

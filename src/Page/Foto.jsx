@@ -52,8 +52,6 @@ function Foto() {
     if (!loggedin) {
         return (
             <>
-
-                <MenuPage />
                 <MenuDeLado />
                 <div className="foto-page">
                     <div className="foto-header">

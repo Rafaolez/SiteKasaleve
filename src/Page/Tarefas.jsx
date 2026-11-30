@@ -10,23 +10,23 @@ const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 const PRIORIDADES = {
-    urgente: { label: 'Urgente', cor: '#e05c5c', bg: '#fdf0ee', icon: '🔴' },
-    alta: { label: 'Alta', cor: '#f0a500', bg: '#fff8e6', icon: '🟠' },
-    media: { label: 'Média', cor: '#f5c800', bg: '#fffce6', icon: '🟡' },
-    baixa: { label: 'Baixa', cor: '#2d7d52', bg: '#edf7f2', icon: '🟢' },
+    urgente: { label: 'Urgente', cor: 'var(--brand-red)', bg: 'var(--brand-red-tint)', icon: '🔴' },
+    alta: { label: 'Alta', cor: 'var(--color-warning)', bg: 'var(--brand-light)', icon: '🟠' },
+    media: { label: 'Média', cor: 'var(--gray-200)', bg: 'var(--brand-light)', icon: '🟡' },
+    baixa: { label: 'Baixa', cor: 'var(--brand-red)', bg: 'var(--brand-light)', icon: '🟢' },
 };
 
 const STATUS_LIST = {
-    nao_iniciada: { label: 'Não iniciada', cor: '#b0b0a8', icon: '⬜' },
-    andamento: { label: 'Em andamento', cor: '#5b8dee', icon: '🔵' },
-    aguardando: { label: 'Aguardando', cor: '#f0a500', icon: '⏳' },
-    concluida: { label: 'Concluída', cor: '#2d7d52', icon: '✅' },
-    cancelada: { label: 'Cancelada', cor: '#e05c5c', icon: '❌' },
+    nao_iniciada: { label: 'Não iniciada', cor: 'var(--gray-200)', icon: '⬜' },
+    andamento: { label: 'Em andamento', cor: 'var(--gray-800)', icon: '🔵' },
+    aguardando: { label: 'Aguardando', cor: 'var(--brand-red)', icon: '⏳' },
+    concluida: { label: 'Concluída', cor: 'var(--color-success)', icon: '✅' },
+    cancelada: { label: 'Cancelada', cor: 'var(--brand-red)', icon: '❌' },
 };
 
 const TIPOS = {
-    chefe: { label: 'Do chefe', cor: '#5b8dee', bg: '#eff4ff', icon: '👔' },
-    pessoal: { label: 'Pessoal', cor: '#9b59b6', bg: '#f5edff', icon: '👤' },
+    chefe: { label: 'Do chefe', cor: 'var(--brand-red)', bg: 'var(--brand-light)', icon: '👔' },
+    pessoal: { label: 'Pessoal', cor: 'var(--gray-700)', bg: 'var(--brand-light)', icon: '👤' },
 };
 
 // ─── mock inicial ─────────────────────────────────────────
@@ -77,9 +77,9 @@ function cargaDia(tarefas) {
         const peso = { urgente: 4, alta: 3, media: 2, baixa: 1 }[t.prioridade] || 1;
         return a + peso + (t.tempo || 30) / 60;
     }, 0);
-    if (pts <= 4) return { label: 'Leve', cor: '#2d7d52', bg: '#edf7f2' };
-    if (pts <= 9) return { label: 'Médio', cor: '#f0a500', bg: '#fff8e6' };
-    return { label: 'Pesado', cor: '#e05c5c', bg: '#fdf0ee' };
+    if (pts <= 4) return { label: 'Leve', cor: 'var(--brand-red)', bg: 'var(--brand-light)' };
+    if (pts <= 9) return { label: 'Médio', cor: 'var(--brand-red)', bg: 'var(--brand-light)' };
+    return { label: 'Pesado', cor: 'var(--brand-red)', bg: 'var(--brand-red-tint)' };
 }
 
 // ─── Modal de tarefa ──────────────────────────────────────
@@ -282,7 +282,7 @@ function CardTarefa({ t, onClick }) {
                 <span className="tk-badge tk-badge--sm" style={{ background: pri.bg, color: pri.cor }}>
                     {pri.icon} {pri.label}
                 </span>
-                <span className="tk-badge tk-badge--sm" style={{ background: '#f5f5f0', color: STATUS_LIST[t.status].cor }}>
+                <span className="tk-badge tk-badge--sm" style={{ background: 'var(--brand-light)', color: STATUS_LIST[t.status].cor }}>
                     {STATUS_LIST[t.status].icon} {STATUS_LIST[t.status].label}
                 </span>
                 {t.tempo && <span className="tk-card__tempo">⏱ {t.tempo}min</span>}
@@ -487,8 +487,8 @@ export default function Tarefas() {
                         <p className="tk-sidebar__label">Hoje</p>
                         <div className="tk-mini-stats">
                             <div className="tk-mini-stat"><span>{totalHoje}</span><label>Total</label></div>
-                            <div className="tk-mini-stat"><span style={{ color: '#2d7d52' }}>{concluidas}</span><label>Feitas</label></div>
-                            <div className="tk-mini-stat"><span style={{ color: '#e05c5c' }}>{totalAtrasadas}</span><label>Atrasadas</label></div>
+                            <div className="tk-mini-stat"><span style={{ color: 'var(--color-success)' }}>{concluidas}</span><label>Feitas</label></div>
+                            <div className="tk-mini-stat"><span style={{ color: 'var(--brand-red)' }}>{totalAtrasadas}</span><label>Atrasadas</label></div>
                         </div>
                         <div className="tk-carga-pill" style={{ background: carga.bg, color: carga.cor }}>
                             Carga: <strong>{carga.label}</strong>

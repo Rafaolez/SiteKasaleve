@@ -74,9 +74,9 @@
   font-size: 13px;
   font-weight: 600;
   letter-spacing: .3px;
-  color: var(--color-surface-warm);
-  background: var(--color-text);
-  border: 1.5px solid var(--color-text);
+  color: var(--button-on-primary);
+  background: var(--button-primary);
+  border: 1px solid transparent;
   border-radius: 10px; /* Mais arredondado */
   padding: 9px 20px;
   cursor: pointer;
@@ -85,10 +85,10 @@
 }
 
 .mh-btn-login:hover {
-  background: var(--color-accent);
+  background: var(--button-primary-hover);
   border-color: var(--color-accent);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(192, 88, 48, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--brand-black-rgb), 0.3);
 }
 
 .mh-btn-login__arrow {

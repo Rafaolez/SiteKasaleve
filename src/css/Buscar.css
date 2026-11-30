@@ -10,7 +10,7 @@
 .item {
   padding: 10px;
   cursor: pointer;
-  color: white;
+  color: var(--brand-light);
 }
 
 .item:hover {
@@ -21,15 +21,15 @@
     height: 2rem;
     border-radius: 5px;
     border: 0px solid;
-    background-color: var(--status-red);
-    color: white;   
+    background-color: var(--button-primary);
+    color: var(--button-on-primary);
 
 
 }
 .btnVolta{
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
+  background: var(--button-secondary);
+  border: var(--button-border);
+  color: var(--brand-black);
   border-radius: var(--radius-sm);
   padding: 8px 16px;
   font-size: 13px;

@@ -176,7 +176,7 @@ function CradastroPro() {
                                                 loading="lazy"
                                             />
                                         </div>
-                                        <div>
+                                        <div className="cpro-product-name">
                                             <p className="table-row__fullname">{item.title}</p>
                                             <p className="table-row__id">#{item.id}</p>
                                         </div>
@@ -188,7 +188,7 @@ function CradastroPro() {
                                     </div>
 
                                     {/* Descrição */}
-                                    <div className="product-desc">
+                                    <div className="product-desc" tabIndex={0} role="group" aria-label={`Descrição de ${item.title}`}>
                                         {item.description}
                                     </div>
 

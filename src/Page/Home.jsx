@@ -9,16 +9,16 @@ import { AuthContext } from './Context/AuthContext';
 
 // ─── Todos os itens de navegação possíveis ────────────────
 const allNavItems = [
-  { to: "/Estoque",    label:"Estoque", icon:"", desc:"Gerencie o seu Estoque", color: "#E8F4FD", accent: "#ab2e2e" },
-  { to: "/clienti", label: "Clientes", icon: "👥", desc: "Gerencie sua base de clientes", color: "#E8F4FD", accent: "#2E86AB" },
-  { to: "/Orcamneto", label: "Orçamento", icon: "📋", desc: "Crie e acompanhe orçamentos", color: "#FFF8E7", accent: "#F4A261" },
-  { to: "/Foto", label: "Fotos", icon: "🖼️", desc: "Galeria de projetos e produtos", color: "#F0FDF4", accent: "#2D9B5A" },
-  { to: "/cadastroPro", label: "Cadastro de Produto", icon: "📦", desc: "Gerencie o catálogo de produtos", color: "#F5F0FF", accent: "#7C3AED" },
-  { to: "/Carrinho", label: "Carrinho", icon: "🛒", desc: "Personalize e finalize pedidos", color: "#FFF1F2", accent: "#E11D48" },
-  { to: "/Monitoramento/IA", label: "Monitorar IA", icon: "🤖", desc: "Painel de IA do WhatsApp", color: "#F0F9FF", accent: "#0369A1" },
-  { to: "/Tarefas", label: "Tarefas", icon: "✅", desc: "Agenda e gestão de tarefas", color: "#FFFBEB", accent: "#D97706" },
-  { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists", color: "#EEF2FF", accent: "#4338CA" },
-  { to: "/CameraTeste", label: "Camera Teste", icon: "📷", desc: "Teste a câmera do dispositivo", color: "#FDF2F8", accent: "#DB2777" },
+  { to: "/Estoque",    label:"Estoque", icon:"", desc:"Gerencie o seu Estoque" },
+  { to: "/clienti", label: "Clientes", icon: "👥", desc: "Gerencie sua base de clientes" },
+  { to: "/Orcamneto", label: "Orçamento", icon: "📋", desc: "Crie e acompanhe orçamentos" },
+  { to: "/Foto", label: "Fotos", icon: "🖼️", desc: "Galeria de projetos e produtos" },
+  { to: "/cadastroPro", label: "Cadastro de Produto", icon: "📦", desc: "Gerencie o catálogo de produtos" },
+  { to: "/Carrinho", label: "Carrinho", icon: "🛒", desc: "Personalize e finalize pedidos" },
+  { to: "/Monitoramento/IA", label: "Monitorar IA", icon: "🤖", desc: "Painel de IA do WhatsApp" },
+  { to: "/Tarefas", label: "Tarefas", icon: "✅", desc: "Agenda e gestão de tarefas" },
+  { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists" },
+  { to: "/CameraTeste", label: "Camera Teste", icon: "📷", desc: "Teste a câmera do dispositivo" },
 ];
 
 // ─── Função que retorna os menus liberados para cada cargo ─
@@ -125,7 +125,7 @@ function Carousel() {
 function NavCard({ item, index }) {
   return (
     <Link to={item.to} className="hm-nav-link" style={{ animationDelay: `${index * 0.07}s` }}>
-      <div className="hm-nav-card" style={{ '--card-bg': item.color, '--card-accent': item.accent }}>
+      <div className="hm-nav-card">
         <div className="hm-nav-card__icon-wrap">
           <span className="hm-nav-card__icon">{item.icon}</span>
         </div>

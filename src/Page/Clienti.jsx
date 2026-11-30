@@ -17,7 +17,7 @@ const initials = (first = '', last = '') =>
 // cada cliente tem uma cor consistente em toda a aplicação, facilitando a identificação visual.
 
 const avatarColor = (str = '') => {
-  const palette = ['#4f86f7', '#f7874f', '#4fcf8a', '#f74f6a', '#a04ff7', '#f7c94f'];
+  const palette = ['var(--brand-black)', 'var(--focus-color)', 'var(--gray-600)', 'var(--gray-700)', 'var(--gray-800)', 'var(--brand-black)'];
   let h = 0;
   for (let i = 0; i < str.length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
   return palette[Math.abs(h) % palette.length];

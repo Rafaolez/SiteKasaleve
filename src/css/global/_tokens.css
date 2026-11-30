@@ -1,96 +1,91 @@
-/* ==========================================================================
-   TOKENS.CSS
-   Fonte única de verdade para cores, tipografia, espaçamento e sombras.
-   Nenhum arquivo de página deve declarar cor "solta" (hex/rgb) — sempre
-   referenciar uma variável daqui. Isso resolve o problema de paleta
-   inconsistente (verde da marca + azul índigo + slate + terracota
-   misturados sem critério nos arquivos originais).
-   ========================================================================== */
+/* Cores, tipografia, espaçamento e sombras compartilhados. */
 
 :root {
-  /* ---------- Marca (verde Kasaleve) ---------- */
-  --color-primary-900: #0d4a36;
-  --color-primary-700: #145c44;
-  --color-primary:      #1b7a5a;   /* cor principal da marca */
-  --color-primary-500: #15956d;   /* variação usada em hovers/estados ativos */
-  --color-primary-300: #4fb894;
-  --color-primary-100: #d9f0e7;
-  --color-primary-50:  #f0fdf4;
+  /* Paleta Kasaleve */
+  --brand-red: #A33239;
+  --brand-gray: #928579;
+  --brand-black: #080B0D;
+  --brand-light: #FAF8F5;
+  --brand-red-rgb: 163, 50, 57;
+  --brand-black-rgb: 8, 11, 13;
+  --brand-light-rgb: 250, 248, 245;
+  --brand-red-dark: color-mix(in srgb, var(--brand-red) 80%, var(--brand-black));
+  --brand-red-tint: color-mix(in srgb, var(--brand-red) 7%, var(--brand-light));
+  --button-primary: var(--brand-black);
+  --button-primary-hover: #292522;
+  --button-on-primary: #FFFFFF;
+  --button-secondary: #F0E8DD;
+  --button-secondary-hover: #E8DACB;
+  --button-border-color: #D8CBBD;
+  --button-border: 1px solid var(--button-border-color);
+  --focus-color: #76604D;
 
-  /* ---------- Acento (terracota — usado antes como "warning" solto) ---------- */
-  --color-accent:      #c05830;
-  --color-accent-dark: #a2461f;
-  --color-accent-light:#fffbf7;
+  /* Escala de cinza derivada da paleta */
+  --gray-100: color-mix(in srgb, var(--brand-gray) 8%, var(--brand-light));
+  --gray-200: color-mix(in srgb, var(--brand-gray) 18%, var(--brand-light));
+  --gray-300: color-mix(in srgb, var(--brand-gray) 38%, var(--brand-light));
+  --gray-500: color-mix(in srgb, var(--brand-gray) 85%, var(--brand-black));
+  --gray-600: color-mix(in srgb, var(--brand-gray) 72%, var(--brand-black));
+  --gray-700: color-mix(in srgb, var(--brand-gray) 52%, var(--brand-black));
+  --gray-800: color-mix(in srgb, var(--brand-gray) 30%, var(--brand-black));
 
-  /* ---------- Neutros / superfícies ---------- */
-  --color-bg:          #f5f5f0;   /* fundo padrão de todas as telas */
-  --color-surface:     #ffffff;   /* cards, modais, inputs */
-  --color-surface-alt: #f8f9fb;   /* fundo alternativo (linhas de tabela, hover) */
-  --color-surface-warm:#fdfcfa;
+  /* Cores da interface */
+  --color-primary: var(--brand-black);
+  --color-primary-900: var(--brand-black);
+  --color-primary-700: var(--button-primary-hover);
+  --color-primary-500: var(--brand-black);
+  --color-primary-300: var(--button-border-color);
+  --color-primary-100: var(--button-secondary);
+  --color-primary-50: var(--button-secondary);
+  --color-accent: var(--brand-black);
+  --color-accent-dark: var(--button-primary-hover);
+  --color-accent-light: var(--button-secondary);
+  --color-bg: var(--brand-light);
+  --color-surface: var(--brand-light);
+  --color-surface-alt: var(--gray-100);
+  --color-surface-warm: var(--brand-light);
+  --gray-50: var(--brand-light);
+  --gray-400: var(--brand-gray);
+  --gray-900: var(--brand-black);
+  --color-text: var(--brand-black);
+  --color-text-muted: var(--gray-700);
+  --color-text-subtle: var(--gray-600);
+  --color-text-on-primary: var(--button-on-primary);
+  --color-border: var(--gray-200);
+  --color-border-light: var(--gray-100);
+  --color-border-strong: var(--gray-300);
+  --color-success: var(--gray-700);
+  --color-success-bg: var(--gray-100);
+  --color-danger: var(--brand-red);
+  --color-danger-bg: var(--brand-red-tint);
+  --color-danger-border: var(--button-border-color);
+  --color-info: var(--brand-black);
+  --color-info-bg: var(--button-secondary);
+  --color-warning: var(--brand-red-dark);
+  --color-warning-bg: var(--brand-red-tint);
+  --color-primary-a10: rgba(var(--brand-black-rgb), 0.1);
+  --color-primary-a20: rgba(var(--brand-black-rgb), 0.2);
+  --color-primary-a30: rgba(var(--brand-black-rgb), 0.3);
 
-  /* ---------- Escala de cinza (era "slate" copiada do Tailwind em alguns
-     arquivos e cinza puro em outros — unificada aqui) ---------- */
-  --gray-50:  #f8fafc;
-  --gray-100: #f1f5f9;
-  --gray-200: #e2e8f0;
-  --gray-300: #ccd2da;
-  --gray-400: #94a3b8;
-  --gray-500: #78716c;
-  --gray-600: #64748b;
-  --gray-700: #475569;
-  --gray-800: #334155;
-  --gray-900: #0f172a;
+  /* Estados acompanhados por texto ou ícone */
+  --status-red: var(--color-danger);
+  --status-red-bg: var(--brand-red-tint);
+  --status-orange: var(--color-warning);
+  --status-orange-bg: var(--brand-red-tint);
+  --status-yellow: var(--gray-700);
+  --status-yellow-bg: var(--gray-100);
+  --status-green: var(--color-success);
+  --status-green-bg: var(--gray-100);
+  --status-blue: var(--color-info);
+  --status-blue-bg: var(--button-secondary);
+  --status-purple: var(--gray-800);
+  --status-purple-bg: var(--gray-100);
 
-  /* ---------- Texto ---------- */
-  --color-text:        #1a1a1a;
-  --color-text-muted:  var(--gray-600);
-  --color-text-subtle: var(--gray-400);
-  --color-text-on-primary: #ffffff;
-
-  /* ---------- Bordas ---------- */
-  --color-border:       var(--gray-200);
-  --color-border-light: #eeeeee;
-  --color-border-strong:#cccccc;
-
-  /* ---------- Semânticas (antes: indigo/azul de template misturado com
-     vermelhos variados — reduzido a um conjunto único) ---------- */
-  --color-success:      var(--color-primary-500);
-  --color-success-bg:   var(--color-primary-50);
-  --color-danger:       #dc2626;
-  --color-danger-bg:    #fef2f2;
-  --color-danger-border:#fecaca;
-  --color-info:         var(--color-primary);      /* substitui o azul índigo de template */
-  --color-info-bg:      var(--color-primary-100);
-  --color-warning:      var(--color-accent);        /* substitui o terracota solto */
-  --color-warning-bg:   #fff4ec;
-
-  /* ---------- Variações translúcidas da marca (para hovers, focos e
-     backgrounds suaves com a cor da marca) ---------- */
-  --color-primary-a10: rgba(27, 122, 90, 0.1);
-  --color-primary-a20: rgba(27, 122, 90, 0.2);
-  --color-primary-a30: rgba(27, 122, 90, 0.3);
-
-  /* ---------- Cores de status/etiqueta (badges de prioridade, tags,
-     indicadores em Tarefas, Orçamento e afins). Antes cada tela usava um
-     tom ligeiramente diferente para o mesmo significado — unificado aqui. ---------- */
-  --status-red:       #dc2626;
-  --status-red-bg:    #fef2f2;
-  --status-orange:    #d97706;
-  --status-orange-bg: #fff4ec;
-  --status-yellow:    #f0b429;
-  --status-yellow-bg: #fffbeb;
-  --status-green:     #16a34a;
-  --status-green-bg:  #f0fdf4;
-  --status-blue:      #2563eb;
-  --status-blue-bg:   #eff6ff;
-  --status-purple:    #7c3aed;
-  --status-purple-bg: #f5f3ff;
-
-  /* ---------- Sombras ---------- */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.12);
-  --shadow-overlay: rgba(0, 0, 0, 0.4);
+  /* Sombras */
+  --shadow-sm: 0 1px 2px rgba(var(--brand-black-rgb), 0.06);
+  --shadow-md: 0 4px 12px rgba(var(--brand-black-rgb), 0.08);
+  --shadow-lg: 0 10px 30px rgba(var(--brand-black-rgb), 0.12);
+  --shadow-overlay: rgba(var(--brand-black-rgb), 0.4);
 
   /* ---------- Tipografia ---------- */
   --font-heading: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

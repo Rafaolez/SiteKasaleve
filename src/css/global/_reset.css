@@ -52,6 +52,8 @@ button, input, select, textarea {
 }
 
 button {
+  background-color: var(--button-secondary);
+  border: var(--button-border);
   cursor: pointer;
 }
 
@@ -81,7 +83,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--focus-color);
   outline-offset: 2px;
 }
 

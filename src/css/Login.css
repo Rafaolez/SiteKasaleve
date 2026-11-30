@@ -36,7 +36,7 @@
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
   /* Gradiente radial mais forte no centro (onde fica o card) */
-  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
+  background: radial-gradient(circle at center, rgba(var(--brand-black-rgb), 0.85) 0%, rgba(var(--brand-black-rgb), 0.6) 100%);
   backdrop-filter: blur(2px); /* Leve desfoque na imagem para dar profundidade */
   z-index: 1;
 }
@@ -56,14 +56,14 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--brand-light-rgb), 0.3);
+  border: 1px solid rgba(var(--brand-light-rgb), 0.2);
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .login-carousel__dot:hover {
-  background: rgba(255, 255, 255, 0.6);
+  background: rgba(var(--brand-light-rgb), 0.6);
   transform: scale(1.1);
 }
 
@@ -71,16 +71,16 @@
   background: var(--color-surface);
   width: 28px; /* A bolinha ativa vira um traço */
   border-radius: 10px;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 12px rgba(var(--brand-light-rgb), 0.4);
 }
 
 
 /* ═══════ CARD DE LOGIN ═══════ */
 .login-card {
-  background: rgba(255, 255, 255, 0.95); /* Branco levemente translúcido para pegar um pouquinho da cor do fundo */
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--brand-light-rgb), 0.95); /* Branco levemente translúcido para pegar um pouquinho da cor do fundo */
+  border: 1px solid rgba(var(--brand-light-rgb), 0.2);
   border-radius: 24px;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 25px 60px rgba(var(--brand-black-rgb), 0.4);
   padding: 48px 40px;
   width: 100%;
   max-width: 420px;
@@ -109,7 +109,7 @@
   width: auto;
   object-fit: contain;
   /* Adiciona sombra na logo para ela se destacar caso a imagem de fundo seja clara */
-  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); 
+  filter: drop-shadow(0 4px 6px rgba(var(--brand-black-rgb), 0.1));
 }
 
 /* Tipografia */
@@ -258,7 +258,7 @@
   content: '';
   width: 6px;
   height: 10px;
-  border: solid white;
+  border: solid var(--brand-light);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-1px, -1px);
 }
@@ -291,9 +291,9 @@
 /* Botão */
 .login-btn {
   width: 100%;
-  background: var(--gray-900);
-  color: var(--color-surface);
-  border: none;
+  background: var(--button-primary);
+  color: var(--button-on-primary);
+  border: 1px solid transparent;
   border-radius: 12px;
   padding: 16px;
   font-size: 15px;
@@ -310,17 +310,18 @@
   letter-spacing: 0.3px;
 }
 .login-btn:hover:not(:disabled) {
-  background: var(--gray-900);
+  background: var(--button-primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.4);
+  box-shadow: 0 10px 25px -5px rgba(var(--brand-black-rgb), 0.4);
 }
-.login-btn:login-active:not(:disabled) {
+.login-btn:active:not(:disabled) {
   transform: translateY(0);
   box-shadow: none;
 }
 .login-btn:disabled {
-  background: var(--gray-200);
-  color: var(--gray-400);
+  background: var(--button-secondary);
+  color: var(--color-text-muted);
+  border-color: var(--color-border-strong);
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
@@ -331,7 +332,7 @@
 .login-btn__spinner {
   width: 20px;
   height: 20px;
-  border: 2.5px solid rgba(255, 255, 255, 0.3);
+  border: 2.5px solid rgba(var(--brand-light-rgb), 0.3);
   border-top-color: var(--color-surface);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
