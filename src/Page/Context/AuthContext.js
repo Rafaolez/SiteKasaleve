@@ -13,8 +13,8 @@ function AuthProvider({ children }) {
     /*const [loggedin, setLoggedin] = useState(() => !!localStorage.getItem('token'));
     const [role, setRole] = useState(() => localStorage.getItem('role') || null);//Quando tiver a API, somente par isso*/
 
-    const [loggedin, setLoggedin] = useState(true);
-    const [role, setRole] = useState("Programador"); // quando não estiver fincionando*/
+    const [loggedin, setLoggedin] = useState(false);
+    const [role, setRole] = useState(null);
 
     const [carregandoSessao, setCarregandoSessao] = useState(true);
 

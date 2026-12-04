@@ -1,22 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react';
 import '../css/Orcamneto.css';
-import MenuPage from "../components/MenuPage";
-import ProdutosAPILocal from '../assets/ProdutosAPILocal';
-import ProdutosApiLocalLojista from '../assets/ProdutosApiLocalLojista';
+import { api } from '../services/api';
+import { cadastrarCliente, consultarCatalogo } from '../services/comercial';
 
 
-import MostruarioPintura from '../assets/MostruarioPintura';
-import MostruarioCordas from '../assets/MostruarioCorda';
-import MostruarioTecidos from '../assets/MostruarioTecido';
 
 import MenuDeLado from '../components/MenuDeLado';
 
-const produtos = ProdutosAPILocal;
-const produtosLojista = ProdutosApiLocalLojista;
 
-const PINTURA = MostruarioPintura;
-const CORDAS = MostruarioCordas;
-const TECIDOS = MostruarioTecidos;
+
 
 // ─── DADOS DA EMPRESA ──
 const DADOS_EMPRESA = {
@@ -27,11 +19,6 @@ const DADOS_EMPRESA = {
   site: 'www.kasaleve.com.br',
   telefone: '14 9.9893.9852',
 };
-
-const API_CLIENTES = [
-  { id: 1, nome: 'João Silva', telefone: '(11) 99999-1111', endereco: 'Rua das Flores, 123', cidade: 'São Paulo', estado: 'SP', cep: '01310-100', cpf: '123.456.789-00', ie: '1234567890', bairro: 'Centro' },
-  { id: 2, nome: 'Maria Souza', telefone: '(19) 98888-2222', endereco: 'Av. Brasil, 456', cidade: 'Pederneiras', estado: 'SP', cep: '16400-000', cpf: '987.654.321-00', ie: '0987654321', bairro: 'Jardim' },
-];
 
 // ─── PERFIS DE PREÇO (somente 2) ──
 const PERFIS_PRECO = [
@@ -74,10 +61,7 @@ const TERMOS_PADRAO = [
   { titulo: 'Foro', texto: 'Fica eleito o foro da cidade de [informar a cidade do cliente] para dirimir quaisquer questões decorrentes deste contrato.' },
 ];
 
-const COLOR_LISTS = { pintura: PINTURA, cordas: CORDAS, tecidos: TECIDOS };
 
-const TAMPOS_PADRAO = ['Ripado', 'Pizza', 'Alumínio'];
-const STATUS_MESA = ['Mesa de Centro', 'Mesa de Canto', 'Mesa', 'Mesa de Jantar', 'Champanheira', 'Bistrô'];
 
 const iconesCategoria = {
   'Sofá': '🛋️', 'Poltrona': '💺', 'Mesa de Centro': '◀▶', 'Mesa de Canto': '◇', 'Mesa': '◻',
@@ -111,13 +95,8 @@ const getBase64ImageFromUrl = async (imageUrl) => {
   } catch { return null; }
 };
 
-function ehMesa(status) { return STATUS_MESA.includes(status); }
 
-function getTamposDoProduto(produto) {
-  if (!produto || !ehMesa(produto.status)) return null;
-  const existentes = [...new Set((produto.variacoes || []).filter(v => v.tampo).map(v => v.tampo))];
-  return existentes.length > 0 ? existentes : TAMPOS_PADRAO;
-}
+function getTamposDoProduto(produto) { return [...new Set((produto?.variacoes || []).map(v => v.tampo).filter(Boolean))]; }
 
 function temVariacaoParaTampo(produto, tampo) {
   return (produto.variacoes || []).some(v => v.tampo === tampo);
@@ -155,8 +134,6 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   const [tampoSel, setTampoSel] = useState(null);
   const [medidaIdx, setMedidaIdx] = useState(0);
   const [qtd, setQtd] = useState(1);
-  const [selecoesCor, setSelecoesCor] = useState({});
-  const [abaCor, setAbaCor] = useState('pintura');
 
   useEffect(() => {
     if (!aberto) return;
@@ -168,7 +145,7 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   useEffect(() => {
     if (!aberto) return;
     if (itemInicial?.nomeProduto && listaProdutos) {
-      const p = listaProdutos.find(p => p.nome === itemInicial.nomeProduto) || null;
+      const p = listaProdutos.find(p => p.variacoes.some(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId)) || null;
       setProdutoSel(p);
       if (p) {
         const t = getTamposDoProduto(p);
@@ -176,19 +153,16 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
       }
       setMedidaIdx(itemInicial._medidaIdx || 0);
       setQtd(itemInicial.qtd || 1);
-      setSelecoesCor(itemInicial._cores || {});
     } else {
       setProdutoSel(null);
       setTampoSel(null);
       setMedidaIdx(0);
       setQtd(1);
-      setSelecoesCor({});
     }
     setStep('grid');
     setBusca('');
     setFiltroCategoria('Todos');
-    setAbaCor('pintura');
-  }, [aberto]);
+  }, [aberto, itemInicial, listaProdutos]);
 
   const categorias = useMemo(() => {
     if (!listaProdutos) return [];
@@ -216,17 +190,15 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
 
   const handleProdutoClick = useCallback((produto) => {
     setProdutoSel(produto);
-    const eM = ehMesa(produto.status);
+    const eM = produto.variacoes.some(v => v.tampo);
     const tampos = getTamposDoProduto(produto);
-    if (eM && tampos) {
+    if (tampos?.length && (eM || produto.variacoes.some(v => v.tampo))) {
       setTampoSel(tampos.find(t => temVariacaoParaTampo(produto, t)) || tampos[0] || null);
     } else {
       setTampoSel(null);
     }
     setMedidaIdx(0);
     setQtd(1);
-    setSelecoesCor({});
-    setAbaCor('pintura');
     setStep('detail');
   }, []);
 
@@ -236,16 +208,7 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
     setMedidaIdx(0);
   }, [produtoSel]);
 
-  const selecionarCor = useCallback((item) => {
-    setSelecoesCor(prev => {
-      const n = { ...prev };
-      if (n[item.cat]?.id === item.id) delete n[item.cat];
-      else n[item.cat] = item;
-      return n;
-    });
-  }, []);
-
-  const eMesa = ehMesa(produtoSel?.status);
+const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
   const tamposExibidos = getTamposDoProduto(produtoSel);
   const varsFiltradas = eMesa && tampoSel
     ? (produtoSel?.variacoes || []).filter(v => v.tampo === tampoSel)
@@ -258,21 +221,18 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
     const detalhes = [];
     if (varAtual.tampo) detalhes.push(`Tampo: ${varAtual.tampo}`);
     if (varAtual.medida) detalhes.push(varAtual.medida);
-    if (selecoesCor.pintura) detalhes.push(`Alumínio: ${selecoesCor.pintura.nome}`);
-    if (selecoesCor.corda) detalhes.push(`Corda: ${selecoesCor.corda.nome}`);
-    if (selecoesCor.tecido) detalhes.push(`Tecido: ${selecoesCor.tecido.nome}`);
     // ← NÃO sobrescreve descontoItem — mantém o desconto individual que já existia
     onSelecionar({
+      produtoVariacaoId: varAtual.produtoVariacaoId,
       nomeProduto: produtoSel.nome,
       image: imgAtual || '',
       unitarioPadrao: varAtual.preco,
-      nomeExtra: detalhes.join(' / '),
+      nomeExtra: varAtual.descricao || detalhes.join(' / '),
       qtd,
       _tampo: varAtual.tampo || '',
       _medidaIdx: medidaIdx,
-      _cores: { ...selecoesCor },
     });
-  }, [varAtual, produtoSel, selecoesCor, imgAtual, qtd, medidaIdx, onSelecionar]);
+  }, [varAtual, produtoSel, imgAtual, qtd, medidaIdx, onSelecionar]);
 
   if (!aberto) return null;
 
@@ -373,45 +333,14 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
                           onClick={() => setMedidaIdx(i)}
                           className={`modal-pill${medidaIdx === i ? ' modal-pill--ativo' : ''}`}
                         >
-                          {v.medida || `Opção ${i + 1}`}
+                          {v.descricao || v.sku || `Opção ${i + 1}`}
                         </button>
                       ))}
                     </div>
                   </>
                 )}
 
-                <label className="modal-section-label">Personalização de Cores:</label>
-                <div className="modal-cor-tabs">
-                  {[{ id: 'pintura', label: 'Alumínio' }, { id: 'cordas', label: 'Cordas' }, { id: 'tecidos', label: 'Tecidos' }].map(a => (
-                    <button
-                      key={a.id}
-                      onClick={() => setAbaCor(a.id)}
-                      className={`modal-cor-tab${abaCor === a.id ? ' modal-cor-tab--ativo' : ''}`}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="modal-cor-chips">
-                  {COLOR_LISTS[abaCor].map(item => {
-                    const sel = selecoesCor[item.cat]?.id === item.id;
-                    return (
-                      <div key={item.id} onClick={() => selecionarCor(item)} className={`modal-cor-chip${sel ? ' modal-cor-chip--sel' : ''}`}>
-                        <div className={`modal-cor-swatch${sel ? ' modal-cor-swatch--sel' : ''}`} style={{ background: item.hex }}>
-                          {sel && '✓'}
-                        </div>
-                        <span className="modal-cor-nome">{item.nome}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                {Object.keys(selecoesCor).length > 0 && (
-                  <div className="modal-paleta">
-                    {Object.values(selecoesCor).map(s => (
-                      <div key={s.id} className="modal-paleta-dot" style={{ background: s.hex }} title={s.nome} />
-                    ))}
-                  </div>
-                )}
+                <p>{varAtual?.descricao}</p>
                 <div className="modal-price-row">
                   <div>
                     <p className="modal-price-label">Preço unitário</p>
@@ -472,6 +401,20 @@ function EtapaNovoCliente({ onContinuar, onVoltar }) {
   const [form, setForm] = useState(CLIENTE_VAZIO);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepErro, setCepErro] = useState('');
+  const [erroSalvar, setErroSalvar] = useState('');
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
+  async function salvarCliente() {
+    if (!form.nome.trim() || salvandoCliente) return;
+    setErroSalvar('');
+    setSalvandoCliente(true);
+    try {
+      onContinuar(await cadastrarCliente(form));
+    } catch (err) {
+      setErroSalvar(err.message);
+    } finally {
+      setSalvandoCliente(false);
+    }
+  }
   const set = useCallback((field) => (e) => setForm(p => ({ ...p, [field]: e.target.value })), []);
 
   async function handleCEP(e) {
@@ -492,7 +435,7 @@ function EtapaNovoCliente({ onContinuar, onVoltar }) {
       <div className="orc-paper orc-paper--narrow">
         <button className="orc-back-link" onClick={onVoltar}>← Voltar</button>
         <h2 className="orc-form-title">Cadastro de Cliente</h2>
-        <p className="orc-section__hint">Todos os campos são opcionais — preencha o que tiver disponível.</p>
+        <p className="orc-section__hint">Informe o nome. Os demais campos podem ser preenchidos quando disponíveis.</p>
         <div className="orc-cliente-grid">
           <div className="orc-field w-full"><label>Nome Completo</label><input className="orc-input" value={form.nome} onChange={set('nome')} placeholder="Ex: João da Silva" /></div>
           <div className="orc-field"><label>Telefone</label><input className="orc-input" value={form.telefone} onChange={set('telefone')} placeholder="(11) 99999-0000" /></div>
@@ -506,7 +449,8 @@ function EtapaNovoCliente({ onContinuar, onVoltar }) {
           <div className="orc-field"><label>Estado</label><input className="orc-input" value={form.estado} onChange={set('estado')} maxLength={2} placeholder="SP" /></div>
         </div>
         <div className="orc-form-footer">
-          <button className="orc-gate__btn orc-gate__btn--sim" onClick={() => onContinuar(form)}>Continuar para o orçamento →</button>
+          <button className="orc-gate__btn orc-gate__btn--sim" disabled={salvandoCliente || !form.nome.trim()} onClick={salvarCliente}>Continuar para o orçamento →</button>
+          {erroSalvar && <p role="alert">{erroSalvar}</p>}
         </div>
       </div>
     </div>
@@ -524,6 +468,10 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 1024 * 1024) {
+        window.alert('Use uma imagem PNG ou JPEG de até 1 MB.');
+        return;
+      }
       const reader = new FileReader();
       reader.onloadend = () => {
         onUpdateItem(item.id, 'image', reader.result);
@@ -548,7 +496,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             type="file"
             ref={fileInputRef}
             onChange={handleFileChange}
-            accept="image/*"
+            accept="image/png,image/jpeg"
             style={{ display: 'none' }}
           />
         </div>
@@ -559,6 +507,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             <input
               type="text"
               value={item.nomeProduto}
+              readOnly={!!item.produtoVariacaoId}
               onChange={e => onUpdateItem(item.id, 'nomeProduto', e.target.value)}
               placeholder="Nome do produto..."
               className="orc-input-item-nome"
@@ -570,6 +519,8 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             >
               🗂️
             </button>
+            {item.produtoVariacaoId && <button type="button" className="orc-btn-catalogo"
+              title="Converter em item manual" onClick={() => onUpdateItem(item.id, 'produtoVariacaoId', null)}>Manual</button>}
           </div>
         ) : (
           <div className="orc-item-vazio">
@@ -582,6 +533,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             <input
               type="text"
               value={item.nomeProduto}
+              readOnly={!!item.produtoVariacaoId}
               onChange={e => onUpdateItem(item.id, 'nomeProduto', e.target.value)}
               placeholder="ou digite o nome manualmente..."
               className="orc-input-item-nome orc-input-item-nome--vazio"
@@ -639,6 +591,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             step="0.01"
             min="0"
             value={unitario || 0}
+            readOnly={!!item.produtoVariacaoId}
             onChange={e => onUpdateItem(item.id, 'unitarioPadrao', Number(e.target.value))}
             style={{ textAlign: 'right', width: '100%', border: '1px solid var(--brand-light)', borderRadius: '4px', padding: '4px' }}
           />
@@ -673,25 +626,54 @@ const CAMPOS_CLIENTE_ORCAMENTO = [
   { nome: 'vendedora', label: 'Vendedora' },
 ];
 
-function TelaOrcamento({ clienteInicial, onVoltar }) {
-  const [numero] = useState(gerarNumero);
-  const [dataEmissao] = useState(new Date().toLocaleDateString('pt-BR'));
-  const [observacoes, setObs] = useState('');
-  const [descontoPerc, setDescontoPerc] = useState(0);
-  const [perfilId, setPerfilId] = useState('padrao');
+function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, abrirSalvo }) {
+  const [numeroRascunho] = useState(gerarNumero);
+  const numero = salvo?.orcamentoId || numeroRascunho;
+  const [dataEmissao] = useState(new Date(salvo?.dataCriacao || Date.now()).toLocaleDateString('pt-BR'));
+  const [observacoes, setObs] = useState(salvo?.obs || '');
+  const [descontoPerc, setDescontoPerc] = useState(salvo?.subTotal ? salvo.desconto / salvo.subTotal * 100 : 0);
+  const [perfilId, setPerfilId] = useState(salvo?.perfilPreco || 'padrao');
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  async function salvar() {
+    if (salvando) return;
+    setSalvando(true);
+    setErro('');
+    try {
+      const resultado = await api.post('/api/orcamentos', {
+        clienteId, perfilPreco: perfilId, desconto: descontoPerc, frete: valorFrete, observacoes,
+        documento: Object.fromEntries(Object.entries(dadosCliente).map(([campo, valor]) => [campo, valor === '' ? null : valor])),
+        itens: itens.filter(i => i.nomeProduto.trim()).map(i => ({
+          produtoVariacaoId: i.produtoVariacaoId || null, nome: i.nomeProduto, configuracao: i.nomeExtra,
+          quantidade: Number(i.qtd), valorUnitario: Number(i.unitarioPadrao), desconto: i.descontoItem || 0,
+          imagem: i.image?.startsWith('data:') ? i.image : null
+        }))
+      });
+      abrirSalvo(resultado);
+    } catch (err) {
+      setErro(err.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
   const [clienteId, setClienteId] = useState(clienteInicial?.id);
   const [dadosCliente, setDadosCliente] = useState(() => ({ ...CLIENTE_VAZIO, ...clienteInicial }));
-  const [itens, setItens] = useState(() => [ITEM_VAZIO()]);
+  const [itens, setItens] = useState(() => salvo?.itens || [ITEM_VAZIO()]);
   const [editandoItemId, setEditandoItemId] = useState(null);
 
   function trocarCliente(event) {
-    const cliente = API_CLIENTES.find(c => c.id === Number(event.target.value));
+    const cliente = clientes.find(c => c.id === Number(event.target.value));
     if (!cliente) return;
     setClienteId(cliente.id);
     setDadosCliente({ ...CLIENTE_VAZIO, ...cliente });
   }
 
-  useEffect(() => { setItens([ITEM_VAZIO()]); }, [perfilId]);
+  function trocarPerfil(perfil) {
+    if (perfil === perfilId) return;
+    setPerfilId(perfil);
+    setItens([ITEM_VAZIO()]);
+  }
 
   const setDado = useCallback((field) => (e) => setDadosCliente(p => ({ ...p, [field]: e.target.value })), []);
   const addItem = useCallback(() => setItens(p => [...p, ITEM_VAZIO()]), []);
@@ -712,7 +694,9 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
 
   const abrirModalPara = useCallback((id) => setEditandoItemId(id), []);
 
-  const listaAtual = perfilId === 'lojista' ? produtosLojista : produtos;
+  const listaAtual = useMemo(() => produtos.map(p => ({
+    ...p, variacoes: p.variacoes.map(v => ({ ...v, preco: perfilId === 'lojista' ? v.precoLojista : v.preco }))
+  })), [produtos, perfilId]);
 
   // ← MODIFICADO: Aplica desconto individual invisível
   const getUnitario = useCallback((item) => {
@@ -724,16 +708,19 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
   }, []);
 
   // ← MODIFICADO: Usa getUnitario (com desconto individual) no total
-  const { totalProdutos, semFrete, valorFrete, valorDesconto, subtotalComDesconto, totalGeral } = useMemo(() => {
+  const { totalProdutos, semFrete, valorFrete, valorDesconto, totalGeral } = useMemo(() => {
+    if (salvo) return {
+      totalProdutos: salvo.subTotal, semFrete: salvo.frete === 0, valorFrete: salvo.frete,
+      valorDesconto: salvo.desconto, subtotalComDesconto: salvo.subTotal - salvo.desconto, totalGeral: salvo.total
+    };
     const total = itens.reduce((acc, i) => acc + Number(i.qtd) * getUnitario(i), 0);
     const sf = ehRegiaoSemFrete(dadosCliente.cidade);
     const frete = sf ? 0 : total * FRETE_PERCENT;
     const desc = (descontoPerc > 0 && descontoPerc <= 100) ? total * (descontoPerc / 100) : 0;
     const subtotal = total - desc;
     return { totalProdutos: total, semFrete: sf, valorFrete: frete, valorDesconto: desc, subtotalComDesconto: subtotal, totalGeral: subtotal + frete };
-  }, [itens, dadosCliente.cidade, descontoPerc, getUnitario]);
+  }, [itens, dadosCliente.cidade, descontoPerc, getUnitario, salvo]);
 
-  const perfilAtual = PERFIS_PRECO.find(p => p.id === perfilId) || PERFIS_PRECO[0];
   const itemEditando = useMemo(
     () => editandoItemId ? itens.find(i => i.id === editandoItemId) : null,
     [editandoItemId, itens]
@@ -743,9 +730,14 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
   //  EXPORTAÇÃO PDF (imagens maiores, sem coluna de desconto)
   // ────────────────────────────────────────────
   const handleExportar = async () => {
-    const tipo = window.confirm('OK para PDF, Cancelar para DOCX') ? 'pdf' : 'docx';
-    if (tipo === 'pdf') await exportarPDF();
-    else await exportarDOCX();
+    setErro('');
+    try {
+      const tipo = window.confirm('OK para PDF, Cancelar para DOCX') ? 'pdf' : 'docx';
+      if (tipo === 'pdf') await exportarPDF();
+      else await exportarDOCX();
+    } catch (err) {
+      setErro(`Não foi possível exportar: ${err.message}`);
+    }
   };
 
   const exportarPDF = async () => {
@@ -821,7 +813,7 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
 
     for (let i = 0; i < itens.length; i++) {
       const item = itens[i];
-      const descCompleta = [item.nomeProduto, item.nomeExtra].filter(Boolean).join(' — ');
+      const descCompleta = [item.nomeProduto, item.nomeExtra, item.observacao].filter(Boolean).join(' — ');
       const unitario = getUnitario(item);
       const totalItem = Number(item.qtd) * unitario;
       const descLines = doc.splitTextToSize(descCompleta || '-', (c3 - c2) - 6);
@@ -983,7 +975,7 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
     // ← Linhas de itens SEM coluna de desconto, com imagens maiores
     const itemRows = [];
     for (const item of itens) {
-      const desc = [item.nomeProduto, item.nomeExtra].filter(Boolean).join(' — ');
+      const desc = [item.nomeProduto, item.nomeExtra, item.observacao].filter(Boolean).join(' — ');
       // ← Usa getUnitario (desconto individual embutido, invisível)
       const u = getUnitario(item);
       const tot = Number(item.qtd) * u;
@@ -1190,6 +1182,7 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
   return (
     <div className="orc-bg">
       <div className="orc-paper">
+        <fieldset disabled={!!salvo || salvando} style={{ border: 0, padding: 0, minWidth: 0 }}>
         <button className="orc-back-link" onClick={onVoltar}>← Voltar</button>
 
         {/* CABEÇALHO */}
@@ -1218,7 +1211,7 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
             {PERFIS_PRECO.map(pf => (
               <button
                 key={pf.id}
-                onClick={() => setPerfilId(pf.id)}
+                onClick={() => trocarPerfil(pf.id)}
                 className={`orc-perfil-btn${perfilId === pf.id ? ' orc-perfil-btn--ativo' : ''}`}
               >
                 {pf.label}
@@ -1238,7 +1231,8 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
               <div className="orc-field">
                 <label htmlFor="orc-cliente-cadastrado">Cliente cadastrado</label>
                 <select id="orc-cliente-cadastrado" className="orc-input" value={clienteId} onChange={trocarCliente}>
-                  {API_CLIENTES.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  {!clientes.some(c => c.id === clienteId) && <option value={clienteId}>{dadosCliente.nome}</option>}
+                  {clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               </div>
             </div>
@@ -1369,8 +1363,12 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
           <div className="orc-assinatura-line">Assinatura / Kasaleve</div>
         </div>
 
-        {/* EXPORTAR */}
-        <button className="orc-btn-export" onClick={handleExportar}>EXPORTAR ORÇAMENTO (PDF / DOCX)</button>
+        </fieldset>
+        {salvo
+          ? <button className="orc-btn-export" onClick={handleExportar}>EXPORTAR ORÇAMENTO (PDF / DOCX)</button>
+          : <button className="orc-btn-export" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar orçamento'}</button>}
+        {erro && <p role="alert">{erro}</p>}
+        {salvo && <button className="orc-back-link" onClick={onVoltar}>← Voltar aos orçamentos</button>}
       </div>
 
       {/* MODAL */}
@@ -1391,18 +1389,57 @@ function TelaOrcamento({ clienteInicial, onVoltar }) {
 export default function Orcamento() {
   const [etapa, setEtapa] = useState('gate');
   const [clienteInicial, setClienteInicial] = useState(null);
+  const [clientes, setClientes] = useState([]);
+  const [produtos, setProdutos] = useState([]);
+  const [salvo, setSalvo] = useState(null);
+  const [lista, setLista] = useState([]);
+  const [erro, setErro] = useState('');
+
+  function abrirSalvo(orcamento) {
+    setSalvo(orcamento);
+    setClienteInicial(orcamento.cliente);
+    setEtapa('principal');
+    window.history.replaceState(null, '', `?id=${orcamento.orcamentoId}`);
+  }
+
+  useEffect(() => {
+    api.get('/api/clientes').then(setClientes).catch(err => setErro(err.message));
+    consultarCatalogo().then(setProdutos).catch(err => setErro(err.message));
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (/^\d+$/.test(id || '')) {
+      api.get(`/api/orcamentos/${id}`).then(abrirSalvo).catch(err => setErro(err.message));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (etapa === 'gate') api.get('/api/orcamentos').then(setLista).catch(err => setErro(err.message));
+  }, [etapa]);
+
+  function voltar() {
+    setSalvo(null);
+    setEtapa('gate');
+    window.history.replaceState(null, '', window.location.pathname);
+  }
 
   function iniciarOrcamento(cliente) {
     setClienteInicial(cliente);
+    setClientes(prev => [...prev.filter(c => c.id !== cliente.id), cliente]);
     setEtapa('principal');
   }
 
   if (etapa === 'gate') {
     return (
-      <EtapaClienteExiste
-        onSim={() => setEtapa('selecionar')}
-        onNao={() => setEtapa('novo')}
-      />
+      <>
+        <EtapaClienteExiste onSim={() => setEtapa('selecionar')} onNao={() => setEtapa('novo')} />
+        <div className="orc-paper orc-paper--narrow">
+          {erro && <p role="alert">{erro}</p>}
+          {lista.length > 0 && <h2>Orçamentos salvos</h2>}
+          {lista.map(o => <p key={o.orcamentoId}><button className="orc-back-link"
+            onClick={() => api.get(`/api/orcamentos/${o.orcamentoId}`).then(abrirSalvo).catch(err => setErro(err.message))}>
+            #{o.orcamentoId} · {o.cliente} · {fmtBRL(o.total)} · {o.status}
+          </button></p>)}
+        </div>
+      </>
     );
   }
 
@@ -1414,7 +1451,7 @@ export default function Orcamento() {
           <h2 className="orc-form-title">Selecionar Cliente</h2>
           <p className="orc-section__hint">Escolha um cliente cadastrado para o orçamento.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {API_CLIENTES.map(c => (
+            {clientes.map(c => (
               <button
                 key={c.id}
                 onClick={() => iniciarOrcamento(c)}
@@ -1449,8 +1486,13 @@ export default function Orcamento() {
 
   return (
     <TelaOrcamento
+      key={salvo?.orcamentoId || 'novo'}
       clienteInicial={clienteInicial}
-      onVoltar={() => setEtapa('gate')}
+      clientes={clientes}
+      produtos={produtos}
+      salvo={salvo}
+      abrirSalvo={abrirSalvo}
+      onVoltar={voltar}
     />
   );
 }

@@ -3,9 +3,9 @@
 // para que as telas não precisem repetir fetch/try-catch em todo lugar.
 
 // Configure a URL do backend em um arquivo .env na raiz do projeto React:
-//   REACT_APP_API_URL=https://localhost:7000
+//   REACT_APP_API_URL=https://localhost:7133
 // (ajuste a porta conforme o profile HTTPS exibido pelo Visual Studio ao rodar o backend)
-const BASE_URL = process.env.REACT_APP_API_URL || 'https://localhost:7000';
+const BASE_URL = process.env.REACT_APP_API_URL || '';
 
 class ApiError extends Error {
   constructor(message, status, dados) {
@@ -19,6 +19,7 @@ async function request(path, options = {}) {
   const resposta = await fetch(`${BASE_URL}${path}`, {
     credentials: 'include', // envia/recebe o cookie httpOnly de autenticação
     headers: {
+      'Accept': 'application/json',
       'Content-Type': 'application/json',
       ...(options.headers || {})
     },
@@ -35,7 +36,8 @@ async function request(path, options = {}) {
   }
 
   if (!resposta.ok) {
-    const mensagem = (dados && (dados.message || dados.title)) || 'Erro ao comunicar com o servidor.';
+    const mensagem = (dados && (dados.message || Object.values(dados.errors || {}).flat().join(' ') || dados.title))
+      || (resposta.status === 401 ? 'Entre na sua conta para continuar.' : 'Erro ao comunicar com o servidor.');
     throw new ApiError(mensagem, resposta.status, dados);
   }
 

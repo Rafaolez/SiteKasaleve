@@ -2,6 +2,7 @@ import "../css/PGBTEditarC.css";
 import React, { useState, useContext } from 'react';
 import { AuthContext } from "./Context/AuthContext";
 import { Link } from 'react-router-dom';
+import { api } from '../services/api';
 
 function InputField({ icon, label, value, onChange, type = "text", placeholder }) {
     return (
@@ -21,15 +22,11 @@ function InputField({ icon, label, value, onChange, type = "text", placeholder }
     );
 }
 
-function PGBTSalvar() {
-    const setSalvar = () => {
-        // Lógica para salvar as alterações do cliente
-        alert('Cliente salvo com sucesso!');
-    }
-}
 
 function PGBTEditar() {
-    const { clienteSelecionado } = useContext(AuthContext);
+    const { clienteSelecionado, getCliente } = useContext(AuthContext);
+    const [salvando, setSalvando] = useState(false);
+    const [mensagem, setMensagem] = useState('');
 
     const [form, setForm] = useState({
         firstname: clienteSelecionado?.name?.firstname ?? '',
@@ -55,6 +52,25 @@ function PGBTEditar() {
 
     const set = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }));
     const fullName = `${form.firstname} ${form.lastname}`.trim();
+
+    async function salvar() {
+        if (salvando) return;
+        setMensagem('');
+        setSalvando(true);
+        try {
+            const c = clienteSelecionado;
+            await api.put(`/api/clientes/${c.id}`, {
+                ...c, nome: fullName, email: form.email.trim() || null, status: form.status,
+                endereco: form.endereco, inscricaoEstadual: c.ie
+            });
+            setMensagem('Cliente salvo com sucesso.');
+            await getCliente();
+        } catch (err) {
+            setMensagem(err.message);
+        } finally {
+            setSalvando(false);
+        }
+    }
 
     return (
         <div className="edit-detail-page">
@@ -139,12 +155,13 @@ function PGBTEditar() {
 
                     <div className="edit-detail-divider" />
 
+                    {mensagem && <p role="status">{mensagem}</p>}
                     {/* Actions */}
                     <div className="edit-detail-actions">
                         <Link to="/clienti" className="link-clean">
                             <button className="edit-btn-action edit-btn-action--back">← Voltar</button>
                         </Link>
-                        <button className="edit-btn-action edit-btn-action--save" onClick={PGBTSalvar}>💾 Salvar</button>
+                        <button className="edit-btn-action edit-btn-action--save" disabled={salvando} onClick={salvar}>💾 Salvar</button>
                         <button className="edit-btn-action edit-btn-action--delete">🗑 Excluir</button>
                     </div>
 
@@ -162,6 +179,7 @@ export default PGBTEditar;
 import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from "./Context/AuthContext";
 import { Link } from 'react-router-dom';
+import { api } from '../services/api';
 
 function PGBTEditar() {
     const { clienteSelecionado, setAddCliente } = useContext(AuthContext);

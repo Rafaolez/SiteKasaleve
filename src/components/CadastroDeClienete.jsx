@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { cadastrarCliente } from '../services/comercial';
 import "../css/CadastroDeCliente.css";
 
 // Sua função de busca de CEP
@@ -209,14 +210,23 @@ function CadastroDeCliente() {
     return Object.keys(e).length === 0;
   }
 
-  function handleSubmit(e) {
+  const [salvando, setSalvando] = useState(false);
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (salvando) return;
     setSubmitted(true);
-    if (validate()) {
-      console.log("Dados para enviar:", formData);
-      showToast("Cliente cadastrado com sucesso!", "success");
-    } else {
+    if (!validate()) {
       showToast("Corrija os campos destacados.", "error");
+      return;
+    }
+    setSalvando(true);
+    try {
+      await cadastrarCliente(formData);
+      showToast("Cliente cadastrado com sucesso!", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -404,7 +414,7 @@ function CadastroDeCliente() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             Limpar
           </button>
-          <button type="submit" className="cc-btn cc-btn--primary">
+          <button type="submit" className="cc-btn cc-btn--primary" disabled={salvando}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
             Salvar Cliente
           </button>

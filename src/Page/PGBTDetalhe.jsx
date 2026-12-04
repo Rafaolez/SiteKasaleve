@@ -1,5 +1,6 @@
 import "../css/PGTDetalhe.css";
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { api } from '../services/api';
 import { AuthContext } from "./Context/AuthContext";
 import { Link } from 'react-router-dom';
 
@@ -14,40 +15,6 @@ function InfoRow({ label, value, icon }) {
         </div>
     );
 }
-
-const initialRelatorio = {
-    pagamentos: [
-        { id: 1, descricao: "Serviço de Consultoria - Março", valor: 3200.0, data: "2025-03-15", status: "pago" },
-        { id: 2, descricao: "Manutenção Mensal - Abril", valor: 1500.0, data: "2025-04-10", status: "pago" },
-        { id: 3, descricao: "Projeto Estrutural - Parcela 2/3", valor: 4500.0, data: "2025-04-22", status: "pago" },
-        { id: 4, descricao: "Serviço de Consultoria - Maio", valor: 3200.0, data: "2025-05-15", status: "pendente" },
-        { id: 5, descricao: "Manutenção Mensal - Maio", valor: 1500.0, data: "2025-05-10", status: "pendente" },
-        { id: 6, descricao: "Hospedagem + Domínio - Anual", valor: 890.0, data: "2025-02-01", status: "vencido" },
-    ]
-};
-
-const fakeOrcamentos = [
-    {
-        id: "ORC-2025-0042", titulo: "Redesign do Site Institucional",
-        data: "28/04/2025", validade: "28/05/2025", valor: 8500.0, status: "aprovado",
-        itens: ["Design responsivo", "Painel administrativo", "SEO otimizado"]
-    },
-    {
-        id: "ORC-2025-0038", titulo: "Sistema de Gestão Interna",
-        data: "10/04/2025", validade: "10/05/2025", valor: 22000.0, status: "aprovado",
-        itens: ["Módulo financeiro", "Módulo RH", "Dashboard analítico", "Integração API"]
-    },
-    {
-        id: "ORC-2025-0031", titulo: "Manutenção Corretiva - Servidor",
-        data: "15/03/2025", validade: "15/04/2025", valor: 1200.0, status: "recusado",
-        itens: ["Diagnóstico de segurança", "Atualização de dependências"]
-    },
-    {
-        id: "ORC-2025-0025", titulo: "Desenvolvimento de App Mobile",
-        data: "20/02/2025", validade: "20/03/2025", valor: 35000.0, status: "aprovado",
-        itens: ["App iOS", "App Android", "Painel web", "Push notifications"]
-    },
-];
 
 function formatCurrency(val) {
     return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -66,7 +33,25 @@ function generatePedidoNumber() {
 function PGBTDetalhe() {
     const { clienteSelecionado } = useContext(AuthContext);
     const [activeTab, setActiveTab] = useState("relatorio");
-    const [relatorio, setRelatorio] = useState(initialRelatorio);
+    const [relatorio, setRelatorio] = useState({ pagamentos: [] });
+    const [orcamentos, setOrcamentos] = useState([]);
+    const [conferencias, setConferencias] = useState([]);
+    const [erro, setErro] = useState('');
+    const [salvando, setSalvando] = useState(false);
+    const clienteId = clienteSelecionado?.id;
+    const base = `/api/clientes/${clienteId}`;
+
+    useEffect(() => {
+        if (!clienteId) return;
+        let ativo = true;
+        api.get(`${base}/operacoes`).then(dados => {
+            if (!ativo) return;
+            setRelatorio({ pagamentos: dados.pagamentos });
+            setOrcamentos(dados.orcamentos);
+            setConferencias(dados.conferencias);
+        }).catch(err => { if (ativo) setErro(err.message); });
+        return () => { ativo = false; };
+    }, [base, clienteId]);
 
     // Modal state
     const [modalOpen, setModalOpen] = useState(false);
@@ -128,7 +113,7 @@ function PGBTDetalhe() {
 
     function openEditModal(pag) {
         setEditingId(pag.id);
-        setForm({ descricao: pag.descricao, valor: String(pag.valor), data: pag.data, status: pag.status });
+        setForm({ descricao: pag.descricao, valor: pag.valor.toFixed(2).replace('.', ','), data: pag.data, status: pag.status, orcamentoId: pag.orcamentoId });
         setFormErrors({});
         setModalOpen(true);
     }
@@ -160,47 +145,53 @@ function PGBTDetalhe() {
         if (!form.descricao.trim()) errs.descricao = "A descrição é obrigatória.";
         if (!form.valor || form.valor.replace(/\D/g, "") === "00") errs.valor = "Informe um valor válido.";
         if (!form.data) errs.data = "A data é obrigatória.";
+        if (!form.orcamentoId) errs.orcamentoId = "Selecione o orçamento de origem.";
         setFormErrors(errs);
         return Object.keys(errs).length === 0;
     }
 
-    function handleSubmitForm(e) {
+    async function handleSubmitForm(e) {
         e.preventDefault();
-        if (!validateForm()) return;
+        if (salvando || !validateForm()) return;
         const valorNum = parseFloat(form.valor.replace(/\./g, "").replace(",", ".")) || 0;
-        if (editingId !== null) {
-            setRelatorio(prev => ({
-                ...prev,
-                pagamentos: prev.pagamentos.map(p => p.id === editingId ? { ...p, descricao: form.descricao.trim(), valor: valorNum, data: form.data, status: form.status } : p)
-            }));
-        } else {
-            const newId = Math.max(0, ...relatorio.pagamentos.map(p => p.id)) + 1;
-            setRelatorio(prev => ({
-                ...prev,
-                pagamentos: [{ id: newId, descricao: form.descricao.trim(), valor: valorNum, data: form.data, status: form.status }, ...prev.pagamentos]
-            }));
+        setSalvando(true);
+        setErro('');
+        try {
+            const payload = { ...form, valor: valorNum, orcamentoId: Number(form.orcamentoId) };
+            const url = `${base}/pagamentos`;
+            const registro = editingId === null ? await api.post(url, payload) : await api.put(`${url}/${editingId}`, payload);
+            setRelatorio(prev => ({ pagamentos: [registro, ...prev.pagamentos.filter(p => p.id !== registro.id)] }));
+            closeModal();
+        } catch (err) {
+            setErro(err.message);
+        } finally {
+            setSalvando(false);
         }
-        closeModal();
     }
 
-    function handleDeletePayment(id) {
-        setRelatorio(prev => ({ ...prev, pagamentos: prev.pagamentos.filter(p => p.id !== id) }));
+    async function handleDeletePayment(id) {
+        try {
+            await api.delete(`${base}/pagamentos/${id}`);
+            setRelatorio(prev => ({ pagamentos: prev.pagamentos.filter(p => p.id !== id) }));
+        } catch (err) {
+            setErro(err.message);
+        }
     }
-
     // ── Checklist helpers ──
     function gerarChecklist(orc) {
         setChecklist(prev => ({
             ...prev,
+            id: null,
             numeroPedido: generatePedidoNumber(),
             origemOrcamento: orc.id,
-            origemTitulo: orc.titulo,
+            origemTitulo: `Orçamento #${orc.id}`,
+            frete: orc.frete,
+            desconto: orc.desconto,
             dataEmissao: new Date().toISOString().split("T")[0],
             itens: orc.itens.map((item, idx) => ({
-                id: idx + 1,
-                descricao: item,
+                ...item,
+                id: String(item.id || idx + 1),
                 checked: false,
-                quantidade: 1,
-                precoUnitario: parseFloat((orc.valor / orc.itens.length).toFixed(2)),
             })),
         }));
         setActiveTab("checklist");
@@ -238,7 +229,7 @@ function PGBTDetalhe() {
         setChecklist(prev => ({
             ...prev,
             itens: [...prev.itens, {
-                id: Math.max(0, ...prev.itens.map(i => i.id)) + 1,
+                id: crypto.randomUUID(),
                 descricao: "", checked: false, quantidade: 1, precoUnitario: 0,
             }]
         }));
@@ -253,15 +244,30 @@ function PGBTDetalhe() {
         setClSaved(false);
     }
 
-    function handleSalvarChecklist() {
-        console.log("Checklist salvo:", checklist);
-        setClSaved(true);
-        setTimeout(() => setClSaved(false), 3000);
+    async function handleSalvarChecklist() {
+        if (salvando) return;
+        setSalvando(true);
+        setErro('');
+        try {
+            const payload = { ...checklist, dataEntrega: checklist.dataEntrega || null,
+                frete: Number(checklist.frete), desconto: Number(checklist.desconto),
+                itens: checklist.itens.map(i => ({ ...i, id: String(i.id) })) };
+            const url = `${base}/conferencias`;
+            const resultado = checklist.id ? await api.put(`${url}/${checklist.id}`, payload) : await api.post(url, payload);
+            setChecklist(prev => ({ ...prev, id: resultado.id }));
+            setConferencias(prev => [resultado, ...prev.filter(c => c.id !== resultado.id)]);
+            setClSaved(true);
+        } catch (err) {
+            setErro(err.message);
+        } finally {
+            setSalvando(false);
+        }
     }
 
     return (
         <div className="det-detail-page">
             <div className="det-detail-container">
+                {erro && <p role="alert">{erro}</p>}
 
                 {/* ── Topo ── */}
                 <div className="det-detail-header">
@@ -373,7 +379,7 @@ function PGBTDetalhe() {
                                         <tbody>
                                             {relatorio.pagamentos.map((pag) => (
                                                 <tr key={pag.id}>
-                                                    <td className="report-table__desc">{pag.descricao}</td>
+                                                    <td className="report-table__desc">{pag.descricao} · Orçamento #{pag.orcamentoId}</td>
                                                     <td className="report-table__valor">{formatCurrency(pag.valor)}</td>
                                                     <td className="report-table__data">{formatDateBR(pag.data)}</td>
                                                     <td>
@@ -401,29 +407,29 @@ function PGBTDetalhe() {
                     {activeTab === "orcamento" && (
                         <div className="report-content">
                             <div className="orcamento-list">
-                                {fakeOrcamentos.map((orc) => (
+                                {orcamentos.map((orc) => (
                                     <div key={orc.id} className="orcamento-item">
                                         <div className="orcamento-item__top">
                                             <div className="orcamento-item__identity">
                                                 <span className="orcamento-item__id">{orc.id}</span>
-                                                <h4 className="orcamento-item__titulo">{orc.titulo}</h4>
+                                                <h4 className="orcamento-item__titulo">Orçamento #{orc.id}</h4>
                                             </div>
                                             <div className="orcamento-item__meta">
                                                 <span className="orcamento-item__valor">{formatCurrency(orc.valor)}</span>
                                                 <span className={`report-status report-status--${orc.status}`}>
-                                                    {orc.status === "aprovado" ? "Aprovado" : orc.status === "pendente" ? "Pendente" : "Recusado"}
+                                                    {orc.status}
                                                 </span>
                                             </div>
                                         </div>
                                         <div className="orcamento-item__itens">
-                                            {orc.itens.map((item, i) => <span key={i} className="orcamento-item__tag">{item}</span>)}
+                                            {orc.itens.map((item, i) => <span key={i} className="orcamento-item__tag">{item.descricao}</span>)}
                                         </div>
                                         <div className="orcamento-item__bottom">
                                             <div className="orcamento-item__dates">
-                                                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>Emitido: {orc.data}</span>
-                                                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>Validade: {orc.validade}</span>
+                                                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>Emitido: {formatDateBR(orc.dataCriacao?.slice(0, 10))}</span>
+                                                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>Validade: {formatDateBR(orc.validade?.slice(0, 10)) || '—'}</span>
                                             </div>
-                                            {orc.status === "aprovado" && (
+                                            {orc.itens.length > 0 && (
                                                 <button className="cl-generate-btn" onClick={() => gerarChecklist(orc)}>
                                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
                                                     Gerar Checklist
@@ -439,6 +445,11 @@ function PGBTDetalhe() {
                     {/* ═══ CHECKLIST DO PEDIDO ═══ */}
                     {activeTab === "checklist" && (
                         <div className="report-content cl-content">
+                            {conferencias.map(c => <button key={c.id} className="cl-generate-btn" onClick={() => {
+                                setChecklist({ ...c.dados, id: c.id, dataEntrega: c.dados.dataEntrega || '',
+                                    origemTitulo: `Orçamento #${c.dados.origemOrcamento}` });
+                                setClSaved(false);
+                            }}>Abrir {c.dados.numeroPedido}</button>)}
                             {checklist.itens.length === 0 ? (
                                 <div className="report-empty">
                                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
@@ -596,7 +607,7 @@ function PGBTDetalhe() {
 
                                     {/* Salvar */}
                                     <div className="cl-save-bar">
-                                        <button className={`cl-save-btn ${clSaved ? "cl-save-btn--saved" : ""}`} onClick={handleSalvarChecklist}>
+                                        <button className={`cl-save-btn ${clSaved ? "cl-save-btn--saved" : ""}`} disabled={salvando} onClick={handleSalvarChecklist}>
                                             {clSaved ? (
                                                 <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> Salvo com sucesso!</>
                                             ) : (
@@ -624,6 +635,12 @@ function PGBTDetalhe() {
                             <button className="modal__close" onClick={closeModal}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg></button>
                         </div>
                         <form className="modal__form" onSubmit={handleSubmitForm} noValidate>
+                            <label>Orçamento de origem <select className="modal-input" name="orcamentoId" value={form.orcamentoId || ''} onChange={handleFormChange}>
+                                <option value="">Selecione</option>
+                                {orcamentos.map(o => <option key={o.id} value={o.id}>#{o.id} · {formatCurrency(o.valor)}</option>)}
+                            </select></label>
+                            {formErrors.orcamentoId && <p role="alert">{formErrors.orcamentoId}</p>}
+                            {erro && <p role="alert">{erro}</p>}
                             <div className={`modal-field ${formErrors.descricao ? "modal-field--error" : ""} ${form.descricao ? "modal-field--filled" : ""}`}>
                                 <label className="modal-label">Descrição <span className="modal-req">*</span></label>
                                 <input type="text" name="descricao" value={form.descricao} onChange={handleFormChange} className="modal-input" placeholder="Ex: Serviço de Consultoria - Junho" maxLength={200} autoFocus />

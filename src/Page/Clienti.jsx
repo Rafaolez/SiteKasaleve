@@ -96,7 +96,7 @@ function Clienti() {
     const fullName = `${item.name.firstname} ${item.name.lastname}`.toLowerCase();
     return (
       fullName.includes(search.toLowerCase()) ||
-      item.email.toLowerCase().includes(search.toLowerCase())
+      (item.email || '').toLowerCase().includes(search.toLowerCase())
     );
   });
 
@@ -181,7 +181,7 @@ function Clienti() {
 
                 <div className="cli-table-row__email">{item.email}</div>
 
-                <div><StatusBadge status="Ativo" /></div>
+                <div><StatusBadge status={item.status} /></div>
 
                 <div className="table-row__actions">
                   <Link to="/DetalheCliente" className="link-clean">

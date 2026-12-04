@@ -1,3 +1,4 @@
+import { api } from '../services/api';
 import '../css/CadastroPro.css';
 import React, { useContext, useEffect, useState } from 'react';
 import MenuPage from '../components/MenuPage';
@@ -28,22 +29,22 @@ function CradastroPro() {
     const { loggedin, role } = useContext(AuthContext);
     const [produto, setProduto] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [erro, setErro] = useState('');
     const [search, setSearch] = useState('');
     const [exibirFormulario, setExibirFormulario] = useState(false);
 
     async function getProduto() {
         try {
-            const res = await fetch('https://fakestoreapi.com/products');
-            const json = await res.json();
-            setProduto(json);
+            setProduto(await api.get('/api/produtos'));
+            setErro('');
         } catch (err) {
-            console.log(err);
+            setErro(err.message);
         } finally {
             setLoading(false);
         }
     }
 
-    useEffect(() => { getProduto(); }, []);
+    useEffect(() => { if (loggedin && !exibirFormulario) getProduto(); }, [loggedin, exibirFormulario]);
 
     if (!loggedin) {
         return (
@@ -75,7 +76,7 @@ function CradastroPro() {
     }
 
     if (exibirFormulario) {
-        return <CadastroDeProduto />;
+        return <CadastroDeProduto onVoltar={() => setExibirFormulario(false)} />;
     }
 
     const filtered = produto.filter(p =>
@@ -89,6 +90,7 @@ function CradastroPro() {
             <MenuDeLado />
             <div className="cpro-detail-page">
                 <div className="products-container">
+                    {erro && <p role="alert">{erro}</p>}
 
                     {/* ── Header ── */}
                     <div className="page__header">

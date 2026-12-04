@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from '../services/api';
 import "../css/CadastroDeCliente.css"; // Reaproveitando o mesmo CSS
 
 // Adicionada a propriedade onVoltar para o componente pai controlar o botão
@@ -9,6 +10,7 @@ function CadastroDeProduto({ onVoltar }) {
     categoriaId: "",
     precoCusto: "",
     precoVenda: "",
+    precoLojista: "",
     ativo: "true", // Por padrão ativo
   });
 
@@ -17,12 +19,11 @@ function CadastroDeProduto({ onVoltar }) {
   const [toast, setToast] = useState({ show: false, message: "", type: "" });
   const [loadingSave, setLoadingSave] = useState(false);
 
-  // Lista simulada de categorias (No real, busque isso da sua API)
-  const categorias = [
-    { id: 1, nome: "Vestuário" },
-    { id: 2, nome: "Calçados" },
-    { id: 3, nome: "Acessórios" },
-  ];
+  const [categorias, setCategorias] = useState([]);
+  useEffect(() => {
+    api.get('/api/produtos/categorias').then(setCategorias)
+      .catch(err => setToast({ show: true, message: err.message, type: 'error' }));
+  }, []);
 
   // Máscara para moeda brasileira
   function applyCurrencyMask(value) {
@@ -39,7 +40,7 @@ function CadastroDeProduto({ onVoltar }) {
     const { name, value } = e.target;
     let masked = value;
 
-    if (name === "precoCusto" || name === "precoVenda") {
+    if (["precoCusto", "precoVenda", "precoLojista"].includes(name)) {
       masked = applyCurrencyMask(value);
     }
 
@@ -73,28 +74,19 @@ function CadastroDeProduto({ onVoltar }) {
         nome: formData.nome,
         descricao: formData.descricao || null,
         categoriaId: formData.categoriaId ? parseInt(formData.categoriaId) : null,
-        precoCusto: parseFloat(formData.precoCusto.replace(/\D/g, "")) / 100 || 0,
+        precoCusto: formData.precoCusto ? Number(formData.precoCusto.replace(/\D/g, "")) / 100 : null,
+        precoLojista: Number(formData.precoLojista.replace(/\D/g, "")) / 100,
         precoVenda: parseFloat(formData.precoVenda.replace(/\D/g, "")) / 100,
         ativo: formData.ativo === "true",
         // A data de cadastro e o ID serão gerados pelo Backend (C#)
       };
 
       try {
-        // 🔥 AQUI É ONDE VOCÊ MANDA PARA O BANCO NO FRONTEND
-        const response = await fetch("https://sua-api.com/api/produtos", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-
-        if (response.ok) {
-          showToast("Produto cadastrado com sucesso!", "success");
-          handleReset();
-        } else {
-          showToast("Erro ao cadastrar produto.", "error");
-        }
+        await api.post('/api/produtos', payload);
+        handleReset();
+        showToast("Produto cadastrado com sucesso!", "success");
       } catch (err) {
-        showToast("Erro de conexão com o servidor.", "error");
+        showToast(err.message, "error");
       } finally {
         setLoadingSave(false);
       }
@@ -104,7 +96,7 @@ function CadastroDeProduto({ onVoltar }) {
   }
 
   function handleReset() {
-    setFormData({ nome: "", descricao: "", categoriaId: "", precoCusto: "", precoVenda: "", ativo: "true" });
+    setFormData({ nome: "", descricao: "", categoriaId: "", precoCusto: "", precoVenda: "", precoLojista: "", ativo: "true" });
     setErrors({});
     setSubmitted(false);
   }
@@ -175,6 +167,10 @@ function CadastroDeProduto({ onVoltar }) {
             <div className={fieldClass("precoCusto")}>
               <label className="cc-label">Preço de Custo</label>
               <input type="text" inputMode="numeric" name="precoCusto" value={formData.precoCusto} onChange={handleChange} className="cc-input" placeholder="R$ 0,00" />
+            </div>
+            <div className={fieldClass("precoLojista")}>
+              <label htmlFor="precoLojista">Preço de lojista</label>
+              <input id="precoLojista" type="text" inputMode="numeric" name="precoLojista" value={formData.precoLojista} onChange={handleChange} className="cc-input" placeholder="R$ 0,00" />
             </div>
             <div className={fieldClass("precoVenda")}>
               <label className="cc-label">Preço de Venda <span className="cc-req">*</span></label>

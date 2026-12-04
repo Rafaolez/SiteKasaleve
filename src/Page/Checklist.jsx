@@ -55,7 +55,7 @@ export default function Checklist() {
   async function criarChecklist(e) {
     e.preventDefault();
     const itensPreenchidos = novosItens.map(v => v.trim()).filter(Boolean);
-    if (!titulo.trim() || itensPreenchidos.length === 0) return;
+    if (salvando || !titulo.trim() || itensPreenchidos.length === 0) return;
 
     setSalvando(true);
     try {
@@ -74,16 +74,15 @@ export default function Checklist() {
   }
 
   async function alternarItem(itemId, concluidoAtual) {
-    // Atualização otimista: reflete na tela antes da confirmação do servidor.
-    setChecklists(prev => prev.map(c => ({
-      ...c,
-      itens: c.itens.map(i => i.checklistItemId === itemId ? { ...i, concluido: !concluidoAtual } : i)
-    })));
+    if (salvando) return;
+    setSalvando(true);
     try {
       await api.patch(`/api/checklists/itens/${itemId}`, { concluido: !concluidoAtual });
+      await carregarChecklists();
     } catch (err) {
       setErro(err.message || 'Não foi possível atualizar o item.');
-      carregarChecklists(); // desfaz a atualização otimista em caso de erro
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -141,8 +140,8 @@ export default function Checklist() {
             {checklists.map(c => (
               <div className="chk-card" key={c.checklistId}>
                 <div className="chk-card-header">
-                  <span className={c.concluido ? 'chk-badge-concluido' : 'chk-badge-pendente'}>
-                    {c.concluido ? 'Concluído' : 'Em andamento'}
+                  <span className={c.itens.every(i => i.concluido) ? 'chk-badge-concluido' : 'chk-badge-pendente'}>
+                    {c.itens.every(i => i.concluido) ? 'Concluído' : 'Em andamento'}
                   </span>
                   <h4>{c.titulo}</h4>
                   <button className="chk-btn-excluir" onClick={() => excluirChecklist(c.checklistId)}>Excluir</button>
@@ -153,7 +152,7 @@ export default function Checklist() {
                       <label>
                         <input
                           type="checkbox"
-                          checked={item.concluido}
+                          checked={item.concluido} disabled={salvando}
                           onChange={() => alternarItem(item.checklistItemId, item.concluido)}
                         />
                         <span className={item.concluido ? 'chk-item-riscado' : ''}>{item.descricao}</span>

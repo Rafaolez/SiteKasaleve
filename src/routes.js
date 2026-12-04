@@ -5,8 +5,7 @@ import Clienti from './Page/Clienti.jsx';
 import Login from './Page/Login.jsx';
 import CradastroPro from './Page/CadastroPro.jsx';
 import Foto from './Page/Foto.jsx';
-import Orcamneto from './Page/Orcamento.js'
-import OrcamnetoTeste from './Page/testetstet.jsx'
+import Orcamento from './Page/testetstet.jsx';
 import PGBTDetalhe from './Page/PGBTDetalhe.jsx';
 import PGBTEditar from './Page/PGBTEditar.jsx';
 import Carrinho from './Page/Carrinho.jsx'; 
@@ -27,8 +26,8 @@ function AppRautes() {
                 <Route path="/Login" element={<Login />} />
                 <Route path='/cadastroPro' element={<CradastroPro/>} />
                 <Route path="/Foto" element={<Foto/>} />
-                <Route path="OrcamnetoTeste" element={<Orcamneto/>} />
-                <Route path="/Orcamneto" element={<OrcamnetoTeste/>} />
+                <Route path="OrcamnetoTeste" element={<Orcamento/>} />
+                <Route path="/Orcamneto" element={<Orcamento/>} />
                 <Route path="/DetalheCliente" element={<PGBTDetalhe/>} />
                 <Route path="/Carrinho" element={<Carrinho/>} />
                 <Route path="/editarCliente" element={<PGBTEditar/>} />

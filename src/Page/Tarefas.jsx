@@ -1,11 +1,12 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { api } from '../services/api';
 import '../css/Tarefas.css';
 import BTNVolta from "../components/BTNVolta";
 import MenuPage from "../components/MenuPage";
-import MenuDeLado from '../components/MenuDeLado';
+
 
 // ─── constantes ──────────────────────────────────────────
-const HOJE = new Date();
+
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -33,36 +34,6 @@ const TIPOS = {
 const gerarId = () => Math.random().toString(36).slice(2, 9);
 const hoje = new Date();
 const fmt = (d) => d.toISOString().slice(0, 10);
-
-const TAREFAS_INICIAIS = [
-    {
-        id: gerarId(), titulo: 'Fechar orçamento João', tipo: 'chefe', prioridade: 'urgente', status: 'andamento',
-        data: fmt(hoje), hora: '10:00', tempo: 60, setor: 'Vendas', responsavel: 'Ana',
-        checklist: [{ id: gerarId(), texto: 'Ligar cliente', ok: true }, { id: gerarId(), texto: 'Calcular valor', ok: false }, { id: gerarId(), texto: 'Enviar PDF', ok: false }],
-        comentarios: ['Cliente pediu alteração no tampo.'], recorrente: false, descricao: 'Orçamento de mesas e cadeiras para varanda.'
-    },
-    {
-        id: gerarId(), titulo: 'Organizar estoque', tipo: 'chefe', prioridade: 'alta', status: 'nao_iniciada',
-        data: fmt(hoje), hora: '14:00', tempo: 90, setor: 'Estoque', responsavel: 'Carlos',
-        checklist: [], comentarios: [], recorrente: true, recorrencia: 'semanal', descricao: ''
-    },
-    {
-        id: gerarId(), titulo: 'Responder e-mails', tipo: 'pessoal', prioridade: 'media', status: 'nao_iniciada',
-        data: fmt(hoje), hora: '09:00', tempo: 30, setor: '', responsavel: '',
-        checklist: [{ id: gerarId(), texto: 'E-mail fornecedor', ok: false }, { id: gerarId(), texto: 'E-mail cliente Ribeirão', ok: false }],
-        comentarios: [], recorrente: false, descricao: ''
-    },
-    {
-        id: gerarId(), titulo: 'Reunião equipe vendas', tipo: 'chefe', prioridade: 'alta', status: 'concluida',
-        data: fmt(new Date(hoje.getTime() - 86400000)), hora: '08:00', tempo: 60, setor: 'Vendas', responsavel: 'Ana',
-        checklist: [], comentarios: ['Reunião realizada com sucesso.'], recorrente: true, recorrencia: 'semanal', descricao: ''
-    },
-    {
-        id: gerarId(), titulo: 'Atualizar tabela de preços', tipo: 'pessoal', prioridade: 'baixa', status: 'nao_iniciada',
-        data: fmt(new Date(hoje.getTime() + 86400000)), hora: '16:00', tempo: 45, setor: '', responsavel: '',
-        checklist: [], comentarios: [], recorrente: false, descricao: ''
-    },
-];
 
 // ─── helpers ─────────────────────────────────────────────
 function diasAtraso(data) {
@@ -349,10 +320,18 @@ function CalendarioMini({ dataSel, onSelect, tarefas }) {
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────
 export default function Tarefas() {
-    const [tarefas, setTarefas] = useState(TAREFAS_INICIAIS);
+    const [tarefas, setTarefas] = useState([]);
+    const [erro, setErro] = useState('');
+    const [salvando, setSalvando] = useState(false);
+
+    useEffect(() => {
+        api.get('/api/tarefas')
+            .then(lista => setTarefas(lista.map(({ id, detalhes }) => ({ id, ...detalhes }))))
+            .catch(err => setErro(err.message));
+    }, []);
     const [dataSel, setDataSel] = useState(fmt(hoje));
     const [modalTarefa, setModal] = useState(null);
-    const [novaOpen, setNovaOpen] = useState(false);
+
     const [filtros, setFiltros] = useState({ tipo: 'todos', status: 'todos', prioridade: 'todos' });
     const [vista, setVista] = useState('semana'); // semana | mes | lista
     const [modoFoco, setModoFoco] = useState(false);
@@ -391,29 +370,48 @@ export default function Tarefas() {
     }, [tarefas, filtros, busca]);
 
     // ── actions ──
-    function salvarTarefa(form) {
-        setTarefas(prev => prev.map(t => t.id === form.id ? form : t));
-        setModal(null);
+    async function salvarTarefa(form, fechar = true) {
+        if (salvando) return;
+        setErro('');
+        setSalvando(true);
+        try {
+            const payload = { ...form, tempo: Number(form.tempo) || 0 };
+            const { id, detalhes } = form.id
+                ? await api.put(`/api/tarefas/${form.id}`, payload)
+                : await api.post('/api/tarefas', payload);
+            setTarefas(prev => [...prev.filter(t => t.id !== id), { id, ...detalhes }]);
+            if (fechar) setModal(null);
+        } catch (err) {
+            setErro(err.message);
+        } finally {
+            setSalvando(false);
+        }
     }
 
-    function excluirTarefa(id) {
-        setTarefas(prev => prev.filter(t => t.id !== id));
-        setModal(null);
+    async function excluirTarefa(id) {
+        if (salvando) return;
+        try {
+            if (id) await api.delete(`/api/tarefas/${id}`);
+            setTarefas(prev => prev.filter(t => t.id !== id));
+            setModal(null);
+        } catch (err) {
+            setErro(err.message);
+        }
     }
 
     function criarTarefa() {
         const nova = {
-            id: gerarId(), titulo: 'Nova tarefa', tipo: 'pessoal', prioridade: 'media',
+            id: null, titulo: 'Nova tarefa', tipo: 'pessoal', prioridade: 'media',
             status: 'nao_iniciada', data: dataSel, hora: '09:00', tempo: 30,
             setor: '', responsavel: '', checklist: [], comentarios: [], recorrente: false, descricao: '',
         };
-        setTarefas(prev => [...prev, nova]);
         setModal(nova);
     }
 
     function concluirRapido(id, e) {
         e.stopPropagation();
-        setTarefas(prev => prev.map(t => t.id === id ? { ...t, status: t.status === 'concluida' ? 'nao_iniciada' : 'concluida' } : t));
+        const tarefa = tarefas.find(t => t.id === id);
+        if (tarefa) salvarTarefa({ ...tarefa, status: tarefa.status === 'concluida' ? 'nao_iniciada' : 'concluida' }, false);
     }
 
     const tarefasHoje = tarefasDodia(fmt(hoje));
@@ -427,6 +425,7 @@ export default function Tarefas() {
         const focoTarefas = tarefasDodia(fmt(hoje)).filter(t => t.status !== 'concluida' && t.status !== 'cancelada');
         return (
             <div className="tk-foco">
+                {erro && <p role="alert">{erro}</p>}
                 <div className="tk-foco__header">
                     <div>
                         <p className="tk-foco__label">Modo Foco — {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -463,7 +462,7 @@ export default function Tarefas() {
     return (
         <>
             <MenuPage />
-            <div className="tk-page">
+            <div className="tk-page">{erro && <p role="alert">{erro}</p>}
 
                 {/* ── SIDEBAR ── */}
                 <aside className="tk-sidebar">
