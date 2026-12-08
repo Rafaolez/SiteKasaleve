@@ -62,13 +62,8 @@ function Login() {
     if (!username || !password) return;
     
     setLoading(true);
-    await Login(username, password);
+    await Login(username.trim(), password);
     setLoading(false);
-    
-    if(!error) {
-      setUsername('');
-      setPassword('');
-    }
   }
 
   return (
@@ -120,13 +115,13 @@ function Login() {
         <form className="login-form" onSubmit={RealizaLogin}>
           
           <div className="login-field">
-            <label className="login-field__label">Usuário</label>
+            <label className="login-field__label">E-mail</label>
             <div className="login-field__wrap">
               <span className="login-field__icon"><IconUser /></span>
               <input
                 className="login-field__input"
-                type="text"
-                placeholder="seu.usuario"
+                type="email"
+                placeholder="seu@email.com"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 autoComplete="username"

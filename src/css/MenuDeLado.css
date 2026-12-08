@@ -129,3 +129,7 @@
     box-shadow: none;
   }
 }
+.sessao-menu-rodape { margin-top: auto; padding-top: 10px; }
+.sessao-menu-erro { color: var(--color-danger); font-size: .8rem; padding: 4px 12px 8px; }
+.link-menu.sair { width: 100%; border: 0; text-align: left; background: transparent; font-family: inherit; cursor: pointer; }
+.link-menu.sair:disabled { opacity: .65; cursor: wait; }

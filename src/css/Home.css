@@ -512,3 +512,6 @@
                                 𓆩༒︎𓆪
 
 */
+
+.hm-logout { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: inherit; }
+.hm-logout:disabled { opacity: .65; cursor: wait; }

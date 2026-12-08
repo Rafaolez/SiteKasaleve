@@ -21,9 +21,9 @@ export default function TipoAcaoEstoque({ registros, tipos, recarregar, origemIn
     try {
       const dados = { quantidade: Number(quantidade), motivo: motivo.trim() };
       if (tipo === 'transferencia') {
-        await api.post('/api/estoque/transferencias', { ...dados, estoqueOrigemId: Number(origem), estoqueDestinoId: Number(destino) });
+        await api.post('/api/estoques/transferencias', { ...dados, estoqueOrigemId: Number(origem), estoqueDestinoId: Number(destino) });
       } else {
-        await api.post('/api/estoque/movimentos', { ...dados, estoqueId: Number(origem), tipoMovimentacaoId: Number(tipo) });
+        await api.post('/api/estoques/movimentacoes', { ...dados, estoqueId: Number(origem), tipoMovimentacaoId: Number(tipo) });
       }
       setMotivo('');
       setQuantidade('1');

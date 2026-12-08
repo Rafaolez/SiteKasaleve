@@ -5,7 +5,9 @@ import { AuthContext } from './Context/AuthContext';
 import { api } from '../services/api';
 
 export default function Checklist() {
-  const { loggedin } = useContext(AuthContext);
+  const { loggedin, role } = useContext(AuthContext);
+  const podeEditar = ['administrador', 'admin', 'adm', 'programador', 'vendedor', 'vendedora'].includes(role?.trim().toLowerCase());
+
   const [checklists, setChecklists] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
@@ -18,7 +20,7 @@ export default function Checklist() {
     setCarregando(true);
     setErro(null);
     try {
-      const dados = await api.get('/api/checklists');
+      const dados = await api.listAll('/api/checklists');
       setChecklists(dados);
     } catch (err) {
       setErro(err.message || 'Não foi possível carregar os checklists.');
@@ -31,13 +33,11 @@ export default function Checklist() {
     if (loggedin) carregarChecklists();
   }, [loggedin, carregarChecklists]);
 
-  if (!loggedin) {
-    return (
-      <div className="chk-bg">
-        <BTNVolta />
-        <div className="chk-bloqueado">Faça login para acessar os checklists.</div>
-      </div>
-    );
+  if (!loggedin) return null;
+
+  function limparFormulario() {
+    setTitulo('');
+    setNovosItens(['']);
   }
 
   function atualizarItem(idx, valor) {
@@ -59,12 +59,12 @@ export default function Checklist() {
 
     setSalvando(true);
     try {
-      await api.post('/api/checklists', {
+      const dados = {
         titulo: titulo.trim(),
         itens: itensPreenchidos.map((descricao, ordem) => ({ descricao, ordem }))
-      });
-      setTitulo('');
-      setNovosItens(['']);
+      };
+      await api.post('/api/checklists', dados);
+      limparFormulario();
       await carregarChecklists();
     } catch (err) {
       setErro(err.message || 'Não foi possível salvar o checklist.');
@@ -90,6 +90,7 @@ export default function Checklist() {
     try {
       await api.delete(`/api/checklists/${id}`);
       setChecklists(prev => prev.filter(c => c.checklistId !== id));
+
     } catch (err) {
       setErro(err.message || 'Não foi possível excluir o checklist.');
     }
@@ -101,7 +102,7 @@ export default function Checklist() {
       <div className="chk-paper">
         <h1 className="chk-titulo">Checklists</h1>
 
-        <form className="chk-form-novo" onSubmit={criarChecklist}>
+        {podeEditar && <form className="chk-form-novo" onSubmit={criarChecklist}>
           <h3>Novo checklist</h3>
           <input
             className="chk-input"
@@ -126,11 +127,12 @@ export default function Checklist() {
           <button type="submit" className="chk-btn-salvar" disabled={salvando}>
             {salvando ? 'Salvando...' : 'Salvar checklist'}
           </button>
-        </form>
+
+        </form>}
 
         {erro && <p className="chk-erro">{erro}</p>}
 
-        <h3>Meus checklists</h3>
+        <h3>Checklists cadastrados</h3>
         {carregando ? (
           <p>Carregando...</p>
         ) : checklists.length === 0 ? (
@@ -144,7 +146,10 @@ export default function Checklist() {
                     {c.itens.every(i => i.concluido) ? 'Concluído' : 'Em andamento'}
                   </span>
                   <h4>{c.titulo}</h4>
-                  <button className="chk-btn-excluir" onClick={() => excluirChecklist(c.checklistId)}>Excluir</button>
+                  {podeEditar && <>
+                    <button className="chk-btn-add" disabled title="A API de teste ainda não edita título e itens">Editar</button>
+                    <button className="chk-btn-excluir" disabled={salvando} onClick={() => excluirChecklist(c.checklistId)}>Excluir</button>
+                  </>}
                 </div>
                 <ul className="chk-itens">
                   {c.itens.map(item => (
@@ -152,7 +157,7 @@ export default function Checklist() {
                       <label>
                         <input
                           type="checkbox"
-                          checked={item.concluido} disabled={salvando}
+                          checked={item.concluido} disabled={!podeEditar || salvando}
                           onChange={() => alternarItem(item.checklistItemId, item.concluido)}
                         />
                         <span className={item.concluido ? 'chk-item-riscado' : ''}>{item.descricao}</span>

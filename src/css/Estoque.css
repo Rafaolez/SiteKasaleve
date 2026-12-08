@@ -341,7 +341,11 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
-    .estoque-conteudo {
+    .cards-dashboard--consulta {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .estoque-conteudo--gestao {
         /* A tabela agora ocupa 3/4 da tela e os botões 1/4 */
         grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); 
     }
@@ -353,7 +357,7 @@
         max-width: 1600px; /* Permite a página crescer mais em monitores grandes */
     }
 
-    .estoque-conteudo {
+    .estoque-conteudo--gestao {
         /* A tabela ocupa 4/5 da tela, deixando ela bem gigante e os botões compactos */
         grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); 
     }

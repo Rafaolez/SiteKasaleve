@@ -1,10 +1,28 @@
-import { api } from '../services/api';
+import { api, imagemProdutoUrl } from '../services/api';
 import '../css/CadastroPro.css';
 import React, { useContext, useEffect, useState } from 'react';
 import MenuPage from '../components/MenuPage';
 import MenuDeLado from '../components/MenuDeLado';
 import { AuthContext } from "./Context/AuthContext";
 import CadastroDeProduto from "../components/CadastroDeProduto";
+import DetalheProduto from '../components/DetalheProduto';
+
+const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function AcaoProduto({ tipo, children, onClick, disabled }) {
+    const icones = {
+        detail: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
+        edit: <><path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" /></>,
+        delete: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" /></>,
+    };
+    return (
+        <button type="button" className={`btn-action btn-action--${tipo}`} onClick={onClick} disabled={disabled}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icones[tipo]}</svg>
+            {children}
+        </button>
+    );
+}
 
 function StatusBadge({ label, type = 'default' }) {
     return <span className={`badge badge--${type}`}><span className="badge__dot" />{label}</span>;
@@ -32,10 +50,38 @@ function CradastroPro() {
     const [erro, setErro] = useState('');
     const [search, setSearch] = useState('');
     const [exibirFormulario, setExibirFormulario] = useState(false);
+    const [produtoEdicao, setProdutoEdicao] = useState(null);
+    const [produtoDetalhe, setProdutoDetalhe] = useState(null);
+    const [desativando, setDesativando] = useState(false);
+
+    function abrirFormulario(item = null) {
+        setProdutoDetalhe(null);
+        setProdutoEdicao(item);
+        setExibirFormulario(true);
+    }
+
+    async function desativarProduto(item) {
+        if (!window.confirm(`Desativar “${item.title}” e retirá-lo do catálogo?`)) return;
+        setDesativando(true);
+        setErro('');
+        try {
+            await api.delete(`/api/produtos/${item.id}`);
+            setProduto(lista => lista.filter(p => p.id !== item.id));
+        } catch (err) {
+            setErro(err.message);
+        } finally {
+            setDesativando(false);
+        }
+    }
 
     async function getProduto() {
         try {
-            setProduto(await api.get('/api/produtos'));
+            const produtos = await api.listAll('/api/produtos');
+            const categorias = await api.get('/api/categorias');
+            setProduto(produtos.map(p => ({
+                ...p, id: p.produtoId, title: p.nome, description: p.descricao, image: imagemProdutoUrl(p.img),
+                price: p.valorFinal, category: categorias.find(c => c.id === p.categoriaId)?.nome || 'Sem categoria'
+            })));
             setErro('');
         } catch (err) {
             setErro(err.message);
@@ -59,7 +105,7 @@ function CradastroPro() {
         );
     }
 
-    const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas'];
+    const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas', 'Administrador', 'ADM', 'Gerente'];
     const roleFormatado = (role || '').toLowerCase().trim();
     const cargosFormatados = cargosPermitidos.map(cargo => cargo.toLowerCase().trim());
 
@@ -76,7 +122,28 @@ function CradastroPro() {
     }
 
     if (exibirFormulario) {
-        return <CadastroDeProduto onVoltar={() => setExibirFormulario(false)} />;
+        return <CadastroDeProduto produtoInicial={produtoEdicao} onVoltar={() => setExibirFormulario(false)} />;
+    }
+
+    if (produtoDetalhe) {
+        const item = produtoDetalhe;
+        return (
+            <div className="cpro-detail-page">
+                <MenuPage />
+                <MenuDeLado />
+                <main className="products-container">
+                    <div className="page__header">
+                        <button type="button" className="btn-action btn-action--detail" onClick={() => setProdutoDetalhe(null)}>← Voltar aos produtos</button>
+                        <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar produto</AcaoProduto>
+                    </div>
+                    <DetalheProduto key={item.id} produto={item} onImagemAlterada={img => {
+                        const atualizado = { ...item, img, image: imagemProdutoUrl(img) };
+                        setProdutoDetalhe(atualizado);
+                        setProduto(lista => lista.map(p => p.id === item.id ? atualizado : p));
+                    }} />
+                </main>
+            </div>
+        );
     }
 
     const filtered = produto.filter(p =>
@@ -100,7 +167,7 @@ function CradastroPro() {
                                 <h1 className="page__title">Produtos</h1>
                             </div>
                         </div>
-                        <button className="btn-primary" onClick={() => setExibirFormulario(true)}>
+                        <button className="btn-primary" onClick={() => abrirFormulario()}>
                             + Novo Produto
                         </button>
                     </div>
@@ -186,7 +253,7 @@ function CradastroPro() {
 
                                     {/* Preço */}
                                     <div className="product-price">
-                                        R$ {item.price.toFixed(2)}
+                                        {moeda.format(item.price)}
                                     </div>
 
                                     {/* Descrição */}
@@ -201,9 +268,9 @@ function CradastroPro() {
 
                                     {/* Ações */}
                                     <div className="table-row__actions">
-                                        <button className="btn-action btn-action--detail">👁 Detalhes</button>
-                                        <button className="btn-action btn-action--edit">✏️ Editar</button>
-                                        <button className="btn-action btn-action--delete">🗑</button>
+                                        <AcaoProduto tipo="detail" onClick={() => setProdutoDetalhe(item)}>Detalhes</AcaoProduto>
+                                        <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar</AcaoProduto>
+                                        <AcaoProduto tipo="delete" disabled={desativando} onClick={() => desativarProduto(item)}>Desativar</AcaoProduto>
                                     </div>
                                 </div>
                             ))

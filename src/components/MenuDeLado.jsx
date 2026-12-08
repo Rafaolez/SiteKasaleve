@@ -1,3 +1,4 @@
+import BotaoSair from './BotaoSair';
 import React, { useState, useContext } from 'react';
 import { NavLink } from 'react-router-dom';
 import { AuthContext } from '../Page/Context/AuthContext'; 
@@ -20,7 +21,7 @@ function MenuDeLado() {
     { to: "/Carrinho", label: "Carrinho", icon: "🛒", desc: "Personalize e finalize pedidos" },
     { to: "/Monitoramento/IA", label: "Monitorar IA", icon: "🤖", desc: "Painel de IA do WhatsApp" },
     { to: "/Tarefas", label: "Tarefas", icon: "✅", desc: "Agenda e gestão de tarefas" },
-    { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists" },
+ //   { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists" },
   ];
 
   const getItemsByRole = (roleUsuario, isLoggedIn) => {
@@ -42,7 +43,7 @@ function MenuDeLado() {
         "/Orcamneto", "/cadastroPro", "/clienti", "/Carrinho", "/Foto", "/Estoque"
       ],
       "Vendedora": [
-        "/Orcamneto", "/clienti", "/Foto", "/Carrinho"
+        "/Orcamneto", "/clienti", "/Foto", "/Carrinho", "/Estoque"
       ],
     };
 
@@ -51,10 +52,11 @@ function MenuDeLado() {
     
     // Encontra as permissões do cargo (tudo minúsculo para bater)
     const permissoesCargo = Object.keys(permissions).find(key => key.toLowerCase() === roleFormatado);
-    const allowedRoutes = permissoesCargo ? permissions[permissoesCargo] : [];
+    const aliases = { administrador: 'Programador', adm: 'Programador', admin: 'Programador', gerente: 'GerenteVendas', vendedor: 'Vendedora' };
+    const allowedRoutes = permissions[aliases[roleFormatado] || permissoesCargo] || [];
 
     // Filtra e retorna apenas os itens que o usuário tem permissão de ver
-    return TodaNavegacao.filter(item => allowedRoutes.includes(item.to));
+    return TodaNavegacao.filter(item => item.to === "/Checklist" || allowedRoutes.includes(item.to));
   };
 
   // 2. CHAMA A FUNÇÃO para gerar a lista final de links que vão aparecer
@@ -92,17 +94,7 @@ function MenuDeLado() {
             </NavLink>
           ))}
 
-          {/* Link de Sair/Login separado na parte inferior */}
-          <NavLink 
-            to="/Login" 
-            className="link-menu sair"
-            onClick={fecharMenu}
-          >
-            <span className="icone-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-            </span>
-            <span className="texto-link">Sair</span>
-          </NavLink>
+          <BotaoSair className="link-menu sair" onSair={fecharMenu} />
         </nav>
       </aside>
     </>

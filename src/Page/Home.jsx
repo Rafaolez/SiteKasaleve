@@ -1,3 +1,4 @@
+import BotaoSair from '../components/BotaoSair';
 import React, { useEffect, useRef, useState, useContext } from 'react';
 import '../css/Home.css';
 import MenuHome from '../components/MenuHome';
@@ -17,7 +18,7 @@ const allNavItems = [
   { to: "/Carrinho", label: "Carrinho", icon: "🛒", desc: "Personalize e finalize pedidos" },
   { to: "/Monitoramento/IA", label: "Monitorar IA", icon: "🤖", desc: "Painel de IA do WhatsApp" },
   { to: "/Tarefas", label: "Tarefas", icon: "✅", desc: "Agenda e gestão de tarefas" },
-  { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists" },
+//  { to: "/Checklist", label: "Checklists", icon: "🗒️", desc: "Crie e acompanhe checklists" },
   { to: "/CameraTeste", label: "Camera Teste", icon: "📷", desc: "Teste a câmera do dispositivo" },
 ];
 
@@ -41,15 +42,18 @@ const getItemsByRole = (role, isLoggedIn) => {
       "/Orcamneto", "/cadastroPro", "/clienti", "/Carrinho", "/Foto", "/Estoque"
     ],
     "Vendedora": [
-      "/Orcamneto", "/clienti", "/Foto", "/Carrinho"
+      "/Orcamneto", "/clienti", "/Foto", "/Carrinho", "/Estoque"
     ],
   };
 
   // Pega as rotas liberadas para o cargo, ou um array vazio se o cargo não existir
-  const allowedRoutes = permissions[role] || [];
+  const normalizado = role?.trim().toLowerCase();
+  const aliases = { administrador: 'Programador', adm: 'Programador', admin: 'Programador', gerente: 'GerenteVendas', vendedor: 'Vendedora' };
+  const cargo = aliases[normalizado] || Object.keys(permissions).find(key => key.toLowerCase() === normalizado);
+  const allowedRoutes = permissions[cargo] || [];
 
   // Filtra e retorna apenas os itens que o usuário tem permissão de ver
-  return allNavItems.filter(item => allowedRoutes.includes(item.to));
+  return allNavItems.filter(item => item.to === "/Checklist" || allowedRoutes.includes(item.to));
 };
 
 // ─── Slides do carrossel ──────────────────────────────────
@@ -141,7 +145,7 @@ function NavCard({ item, index }) {
 
 // ─── MAIN ────────────────────────────────────────────────
 export default function Home() {
-  const { loggedin, role } = useContext(AuthContext);
+  const { loggedin, role, carregandoSessao } = useContext(AuthContext);
 
   // Chama a função passando o cargo e se está logado
   const items = getItemsByRole(role, loggedin);
@@ -167,11 +171,12 @@ export default function Home() {
             ))}
           </nav>
 
-          {!loggedin && (
+          {!carregandoSessao && !loggedin && (
             <Link to="/login" className="hm-login-link">
               Área restrita → Entrar
             </Link>
           )}
+          <BotaoSair className="hm-login-link hm-logout" />
         </aside>
 
         <Carousel />

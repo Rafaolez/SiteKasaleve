@@ -114,6 +114,37 @@ html, body {
 .orc-gate__btn--nao { background: var(--button-secondary); border: var(--button-border); color: var(--brand-black); }
 .orc-gate__btn--nao:hover { border-color: var(--accent); }
 
+.orc-paper.orc-inicio {
+  align-self: flex-start;
+  gap: 24px;
+  padding: clamp(20px, 5vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.orc-inicio .orc-gate__btns { flex-direction: row; flex-wrap: wrap; }
+.orc-inicio__salvos { border-top: 1px solid var(--border); padding-top: 20px; }
+.orc-inicio__salvos h2 { font: 500 20px var(--font-serif); margin-bottom: 12px; }
+.orc-inicio__salvos ul { list-style: none; display: grid; gap: 8px; }
+.orc-inicio__registro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--button-secondary);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.orc-inicio__registro:hover { border-color: var(--accent); }
+.orc-inicio__registro span { color: var(--text-muted); }
+.orc-busca-cliente { margin-bottom: 16px; }
+
 /* ════════════════════════════ FORM NOVO CLIENTE ═══════════════════════════ */
 .orc-form-title {
   font-family: var(--font-serif);

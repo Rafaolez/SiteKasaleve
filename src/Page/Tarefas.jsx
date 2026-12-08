@@ -319,14 +319,23 @@ function CalendarioMini({ dataSel, onSelect, tarefas }) {
 }
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────
+async function listarTarefas() {
+    const lista = await api.listAll('/api/tarefas');
+    return lista.map(tarefa => {
+        const prazo = tarefa.prazo ? new Date(tarefa.prazo) : hoje;
+        return { ...tarefa, data: fmt(prazo), hora: prazo.toTimeString().slice(0, 5),
+            descricao: tarefa.descricao || '', tipo: 'pessoal', tempo: 0, setor: '', responsavel: '',
+            checklist: [], comentarios: [], recorrente: false };
+    });
+}
+
 export default function Tarefas() {
     const [tarefas, setTarefas] = useState([]);
     const [erro, setErro] = useState('');
     const [salvando, setSalvando] = useState(false);
 
     useEffect(() => {
-        api.get('/api/tarefas')
-            .then(lista => setTarefas(lista.map(({ id, detalhes }) => ({ id, ...detalhes }))))
+        listarTarefas().then(setTarefas)
             .catch(err => setErro(err.message));
     }, []);
     const [dataSel, setDataSel] = useState(fmt(hoje));
@@ -375,11 +384,16 @@ export default function Tarefas() {
         setErro('');
         setSalvando(true);
         try {
-            const payload = { ...form, tempo: Number(form.tempo) || 0 };
-            const { id, detalhes } = form.id
-                ? await api.put(`/api/tarefas/${form.id}`, payload)
-                : await api.post('/api/tarefas', payload);
-            setTarefas(prev => [...prev.filter(t => t.id !== id), { id, ...detalhes }]);
+            if (form.recorrente || form.checklist.length || form.comentarios.length ||
+                form.responsavel || form.setor || form.tipo !== 'pessoal' || Number(form.tempo) !== 0) {
+                throw new Error('A API de teste grava título, descrição, prazo, prioridade e status. Esvazie os demais campos para salvar.');
+            }
+            const prazo = new Date(`${form.data}T${form.hora || '09:00'}:00`);
+            const payload = { titulo: form.titulo, descricao: form.descricao, prazo: prazo.toISOString(),
+                prioridade: form.prioridade, status: form.status, versao: form.versao };
+            if (form.id) await api.put(`/api/tarefas/${form.id}`, payload);
+            else await api.post('/api/tarefas', payload);
+            setTarefas(await listarTarefas());
             if (fechar) setModal(null);
         } catch (err) {
             setErro(err.message);
@@ -402,7 +416,7 @@ export default function Tarefas() {
     function criarTarefa() {
         const nova = {
             id: null, titulo: 'Nova tarefa', tipo: 'pessoal', prioridade: 'media',
-            status: 'nao_iniciada', data: dataSel, hora: '09:00', tempo: 30,
+            status: 'nao_iniciada', data: dataSel, hora: '09:00', tempo: 0,
             setor: '', responsavel: '', checklist: [], comentarios: [], recorrente: false, descricao: '',
         };
         setModal(nova);

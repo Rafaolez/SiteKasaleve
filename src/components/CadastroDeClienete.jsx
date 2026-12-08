@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { cadastrarCliente } from '../services/comercial';
+import { atualizarCliente, cadastrarCliente, STATUS_CLIENTE } from '../services/comercial';
 import "../css/CadastroDeCliente.css";
 
 // Sua função de busca de CEP
@@ -48,21 +48,27 @@ function validarCNPJ(digits) {
   return dv2 === parseInt(digits[13]);
 }
 
-function CadastroDeCliente() {
-  const [formData, setFormData] = useState({
-    nome: "",
-    sobrenome: "",
-    cpfCnpj: "",
-    rg: "",
-    email: "",
-    telefone: "",
-    cep: "",
-    endereco: "",
-    bairro: "",
-    cidade: "",
-    estado: "",
-    status: "Ativo",
-  });
+function dadosDoFormulario(cliente) {
+  return {
+    nome: cliente?.name?.firstname ?? '',
+    sobrenome: cliente?.name?.lastname ?? '',
+    cpfCnpj: cliente?.cpfCnpj ?? '',
+    rg: cliente?.rg ?? '',
+    email: cliente?.email ?? '',
+    telefone: cliente?.telefone ?? '',
+    cep: cliente?.cep ?? '',
+    endereco: cliente?.endereco ?? '',
+    bairro: cliente?.bairro ?? '',
+    cidade: cliente?.cidade ?? '',
+    estado: cliente?.estado ?? '',
+    status: STATUS_CLIENTE.find(status => status.toLowerCase() === cliente?.status?.trim().toLowerCase()) ?? 'Ativo',
+  };
+}
+
+function CadastroDeCliente({ onCriado, cliente, onAtualizado }) {
+  const [formData, setFormData] = useState(() => dadosDoFormulario(cliente));
+  const editando = !!cliente;
+  const cepOriginal = cliente?.cep || '';
 
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -150,7 +156,7 @@ function CadastroDeCliente() {
     setCepFound(null);
     const data = await buscarCEP(cep);
     if (data) {
-      setFormData((prev) => ({
+      setFormData((prev) => prev.cep !== cep ? prev : ({
         ...prev,
         endereco: data.endereco || "",
         bairro: data.bairro || "",
@@ -166,14 +172,14 @@ function CadastroDeCliente() {
 
   useEffect(() => {
     const digits = formData.cep.replace(/\D/g, "");
-    if (digits.length === 8) {
+    if (digits.length === 8 && digits !== cepOriginal.replace(/\D/g, "")) {
       // Pequeno delay para não disparar a cada tecla rápido demais
       const timer = setTimeout(() => fetchCep(formData.cep), 300);
       return () => clearTimeout(timer);
     } else {
       setCepFound(null);
     }
-  }, [formData.cep, fetchCep]);
+  }, [formData.cep, cepOriginal, fetchCep]);
 
   // --- Handlers ---
   function handleChange(e) {
@@ -191,11 +197,11 @@ function CadastroDeCliente() {
   function validate() {
     const e = {};
     if (!formData.nome.trim()) e.nome = "O nome do cliente é obrigatório.";
-    else if (formData.nome.trim().length > 255) e.nome = "Máximo de 255 caracteres.";
+    else if ([formData.nome.trim(), formData.sobrenome.trim()].filter(Boolean).join(" ").length > 255) e.nome = "Máximo de 255 caracteres.";
 
     if (formData.sobrenome && formData.sobrenome.length > 255) e.sobrenome = "Máximo de 255 caracteres.";
 
-    if (formData.cpfCnpj) {
+    if (formData.cpfCnpj && formData.cpfCnpj !== cliente?.cpfCnpj) {
       const d = formData.cpfCnpj.replace(/\D/g, "");
       if (d.length !== 11 && d.length !== 14) e.cpfCnpj = "Complete o CPF ou CNPJ.";
       else if (d.length === 11 && !validarCPF(d)) e.cpfCnpj = "CPF inválido.";
@@ -204,7 +210,7 @@ function CadastroDeCliente() {
 
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) e.email = "Formato de email inválido.";
 
-    if (formData.cep && formData.cep.replace(/\D/g, "").length !== 8) e.cep = "CEP incompleto.";
+    if (formData.cep && formData.cep !== cepOriginal && formData.cep.replace(/\D/g, "").length !== 8) e.cep = "CEP incompleto.";
 
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -221,8 +227,10 @@ function CadastroDeCliente() {
     }
     setSalvando(true);
     try {
-      await cadastrarCliente(formData);
-      showToast("Cliente cadastrado com sucesso!", "success");
+      const salvo = editando ? await atualizarCliente(cliente.id, formData) : await cadastrarCliente(formData);
+      if (editando) onAtualizado?.(salvo);
+      else if (onCriado) { onCriado(salvo); return; }
+      showToast(editando ? "Alterações salvas com sucesso!" : "Cliente cadastrado com sucesso!", "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -231,7 +239,7 @@ function CadastroDeCliente() {
   }
 
   function handleReset() {
-    setFormData({ nome: "", sobrenome: "", cpfCnpj: "", rg: "", email: "", telefone: "", cep: "", endereco: "", bairro: "", cidade: "", estado: "", status: "Ativo" });
+    setFormData(dadosDoFormulario(cliente));
     setErrors({});
     setSubmitted(false);
     setDocValidation({ status: "idle", message: "" });
@@ -262,10 +270,10 @@ function CadastroDeCliente() {
       {/* Header */}
       <div className="cc-header">
         <div>
-          <h2 className="cc-header__title">Novo Cliente</h2>
-          <p className="cc-header__sub">Preencha os dados para cadastrar um novo cliente no sistema.</p>
+          <h2 className="cc-header__title">{editando ? "Editar cliente" : "Novo Cliente"}</h2>
+          {editando && <p className="cc-header__sub">{cliente.nome}</p>}
         </div>
-        <span className="cc-status cc-status--ativo">
+        <span className={`cc-status cc-status--${formData.status.toLowerCase()}`}>
           <span className="cc-status__dot"></span>
           {formData.status}
         </span>
@@ -396,27 +404,29 @@ function CadastroDeCliente() {
             </div>
           </div>
 
-          <div className="cc-row cc-row--1 cc-row--narrow">
-            <div className={`form-group ${formData.status ? "form-group--filled" : ""}`}>
-              <label className="cc-label">Status</label>
-              <select name="status" value={formData.status} onChange={handleChange} className="cc-input cc-select">
-                <option value="Ativo">Ativo</option>
-                <option value="Inativo">Inativo</option>
-                <option value="Bloqueado">Bloqueado</option>
-              </select>
-            </div>
-          </div>
         </fieldset>
+
+        {editando && <fieldset className="cc-section cc-status-card" disabled={salvando}>
+          <legend className="cc-section__legend">Status do cliente</legend>
+          <div className="cc-status-opcoes">
+            {STATUS_CLIENTE.map(status => (
+              <label key={status} className="cc-status-opcao" data-status={status.toLowerCase()}>
+                <input type="radio" name="status" value={status} checked={formData.status === status} onChange={handleChange} />
+                <span>{status}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>}
 
         {/* Ações */}
         <div className="cc-actions">
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={handleReset}>
+          <button type="button" className="cc-btn cc-btn--ghost" onClick={handleReset} disabled={salvando}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-            Limpar
+            {editando ? "Restaurar dados" : "Limpar"}
           </button>
           <button type="submit" className="cc-btn cc-btn--primary" disabled={salvando}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            Salvar Cliente
+            {salvando ? "Salvando…" : editando ? "Salvar alterações" : "Salvar cliente"}
           </button>
         </div>
       </form>

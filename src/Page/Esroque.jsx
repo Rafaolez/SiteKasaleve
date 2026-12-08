@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Link } from "react-router-dom";
 import '../css/Estoque.css';
 import MenuDeLado from '../components/MenuDeLado';
@@ -12,7 +12,7 @@ import '../css/tipo_acao_estoque.css';
 function Estoque() {
     /*const { loggedin } = useContext(AuthContext);
     const [role] = useState(() => localStorage.getItem('role') || '');
-    const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas'];
+    const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas', 'Administrador', 'ADM', 'Gerente'];
     const [modalEstoqueBaixo, setModalEstoqueBaixo] = useState(false);
     const [modalCategorias, setModalCategorias] = useState(false);
 
@@ -45,6 +45,9 @@ function Estoque() {
 
     // 1. Puxe AMBOS do Contexto (não use localStorage aqui)
     const { loggedin, role } = useContext(AuthContext);
+    const cargo = role?.trim().toLowerCase();
+    const podeMovimentar = ['programador', 'chefa', 'gerentevendas', 'administrador', 'adm', 'gerente'].includes(cargo);
+    const podeConsultar = podeMovimentar || ['vendedora', 'vendedor'].includes(cargo);
     const [entEstoque, setEntEstoque] = useState(false);
     const [origemInicial, setOrigemInicial] = useState(null);
     const [registros, setRegistros] = useState([]);
@@ -55,23 +58,27 @@ function Estoque() {
     const baixos = registros.filter(r => r.estoque <= r.estoqueMinimo);
     const filtrados = registros.filter(r => [r.nome, r.codigo, r.localizacao].join(' ').toLowerCase().includes(busca.toLowerCase()));
 
-    async function recarregar() {
+    const recarregar = useCallback(async () => {
         try {
-            const dados = await api.get('/api/estoque');
-            setRegistros(dados.registros);
-            setTipos(dados.tipos);
+            const [estoques, tiposMovimento, produtos, categoriasApi] = await Promise.all([
+                api.listAll('/api/estoques'), podeMovimentar ? api.get('/api/tipos-movimentacao') : [],
+                api.listAll('/api/produtos'), api.get('/api/categorias')
+            ]);
+            const categoriasPorProduto = new Map(produtos.map(p => [
+                p.nome, categoriasApi.find(c => c.id === p.categoriaId)?.nome || 'Produtos'
+            ]));
+            setRegistros(estoques.map(e => ({
+                ...e, id: e.estoqueId, nome: [e.produto, e.aluminio, e.corda, e.fibra, e.tecido].filter(Boolean).join(' · '),
+                codigo: e.sku, estoque: e.quantidade, categoria: categoriasPorProduto.get(e.produto) || 'Produtos'
+            })));
+            setTipos(tiposMovimento);
             setErro('');
         } catch (err) { setErro(err.message); }
-    }
+    }, [podeMovimentar]);
 
     useEffect(() => {
-        if (loggedin && ['Programador', 'Chefa', 'GerenteVendas'].includes(role)) recarregar();
-    }, [loggedin, role]);
-    
-    // 2. REMOVA esta linha de baixo:
-    // const [role] = useState(() => localStorage.getItem('role') || '');
-    
-    const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas'];
+        if (loggedin && podeConsultar) recarregar();
+    }, [loggedin, podeConsultar, recarregar]);
     const [modalEstoqueBaixo, setModalEstoqueBaixo] = useState(false);
     const [modalCategorias, setModalCategorias] = useState(false);
 
@@ -87,12 +94,7 @@ function Estoque() {
         );
     }
 
-    // PADRONIZAÇÃO: Converte tudo para minúsculo e remove espaços antes de comparar
-    // Adicionei um fallback (role || '') só para garantir que não dá erro se vier vazio
-    const roleFormatado = (role || '').toLowerCase().trim();
-    const cargosFormatados = cargosPermitidos.map(cargo => cargo.toLowerCase().trim());
-
-    if (!cargosFormatados.includes(roleFormatado)) {
+    if (!podeConsultar) {
         return (
             <div className="cpro-detail-page">
                 <MenuPage />
@@ -105,7 +107,7 @@ function Estoque() {
 
 
 
-    if(entEstoque) {
+    if (podeMovimentar && entEstoque) {
         return(       
         <div className="ContainerEscolhaAcaoEstoque">
                     <h2>Escolha a ação desejada:</h2>
@@ -127,7 +129,7 @@ function Estoque() {
             <h1 className="page-title">Estoque</h1>{erro && <p role="alert">{erro}</p>}
 
             {/* Seção de Visores Topo */}
-            <div className="cards-dashboard">
+            <div className={podeMovimentar ? "cards-dashboard" : "cards-dashboard cards-dashboard--consulta"}>
                 <div className='TotalProduto card-visores'>
                     <span className="card-titulo">Total de Produtos</span>
                     <span className="card-valor">{new Set(registros.map(r => r.produtoVariacaoId)).size}</span>
@@ -139,10 +141,10 @@ function Estoque() {
                     <span className="card-acao-texto">Clique para ver detalhes</span>
                 </div>
 
-                <div className='ValorTotalDeEstoque card-visores'>
+                {podeMovimentar && <div className='ValorTotalDeEstoque card-visores'>
                     <span className="card-titulo">Valor Total em Estoque</span>
                     <span className="card-valor">{registros.some(r => r.valor == null && r.estoque > 0) ? 'Custo incompleto' : registros.reduce((total, r) => total + (r.valor || 0) * r.estoque, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                </div>
+                </div>}
 
                 <div className='Categoria card-visores clicavel' onClick={() => setModalCategorias(true)}>
                     <span className="card-titulo">Categorias</span>
@@ -152,7 +154,7 @@ function Estoque() {
             </div>
 
             {/* Seção Principal: Tabela + Ações Rápidas */}
-            <div className="estoque-conteudo">
+            <div className={podeMovimentar ? "estoque-conteudo estoque-conteudo--gestao" : "estoque-conteudo"}>
                 {/* Coluna da Esquerda - Tabela */}
                 <div className="tabela-container">
                     <div className="tabela-cabecalho">
@@ -170,7 +172,7 @@ function Estoque() {
                                     <th>Qtd.</th>
                                     <th>Status</th>
                                     <th>Última Modificação</th>
-                                    <th>Ações</th>
+                                    {podeMovimentar && <th>Ações</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -188,11 +190,11 @@ function Estoque() {
                                             </span>
                                         </td>
                                         <td data-label="Última Modificação" className="texto-suave">{new Date(item.dataModificacao).toLocaleString('pt-BR')}</td>
-                                        <td data-label="Ações">
+                                        {podeMovimentar && <td data-label="Ações">
                                             <div className="acoes-botoes-tabela">
                                                 <button className="btn-acao-tabela editar" onClick={() => { setOrigemInicial(item.id); setEntEstoque(true); }}>Movimentar</button>
                                             </div>
-                                        </td>
+                                        </td>}
                                     </tr>
                                 ); })}
                             </tbody>
@@ -201,7 +203,7 @@ function Estoque() {
                 </div>
 
                 {/* Coluna da Direita - Ações Rápidas */}
-                <div className="acoes-rapidas">
+                {podeMovimentar && <div className="acoes-rapidas">
                     <h3>Ações Rápidas</h3>
                     <button className="btn-acao primario">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -215,7 +217,7 @@ function Estoque() {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                         Gerar Relatório
                     </button>
-                </div>
+                </div>}
             </div>
 
             {/* Modal Estoque Baixo */}

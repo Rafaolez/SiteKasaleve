@@ -1819,3 +1819,106 @@ h4 {
     font-size: 3rem;
     margin-bottom: 1rem;
 }*/
+.det-detail-actions, .det-orc-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.det-detail-actions { padding: 16px 24px; }
+.det-acao {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong, #d6c9bd);
+  border-radius: 8px;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #211a15);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.det-acao:hover:not(:disabled) { box-shadow: 0 2px 6px #241c181a; }
+.det-acao--primaria { background: #27211d; border-color: #27211d; color: #fff; }
+.det-acao--perigo { color: #8f352c; border-color: #e6c8c2; background: #fff7f5; }
+.det-acao:disabled { opacity: .58; cursor: default; }
+.det-orc-previa {
+  border-top: 1px solid var(--color-border-light, #e8dfd6);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.det-orc-previa ul, .pedido-itens ul { list-style: none; padding: 0; }
+.det-orc-previa li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; }
+.det-orc-previa small { display: block; margin-top: 4px; }
+.det-orc-previa p { margin-top: 8px; }
+.det-detail-container--checklist { max-width: 1100px; }
+.pedido-conteudo { padding-inline: clamp(10px, 2.5vw, 24px); }
+.pedido-ficha { display: grid; gap: 16px; margin-top: 16px; }
+.pedido-acoes { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.pedido-seletor, .pedido-acoes > label { display: grid; gap: 5px; font-size: .875rem; font-weight: 600; }
+.pedido-seletor { max-width: 420px; }
+.pedido-seletor select, .pedido-acoes select {
+  min-height: 38px;
+  border: 1px solid var(--color-border-strong, #d6c9bd);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: inherit;
+  background: var(--color-surface, #fff);
+  font: inherit;
+}
+.pedido-papel {
+  width: 100%;
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 36px);
+  border: 1px solid #dedbd7;
+  background: #fff;
+  color: #171717;
+  font-family: Arial, sans-serif;
+  box-shadow: 0 4px 22px #231d1514;
+}
+.pedido-papel__cabecalho {
+  display: grid;
+  grid-template-columns: 1fr minmax(130px, 36%);
+  align-items: start;
+  gap: 7px 16px;
+  padding: 8px 4px 15px;
+  border-top: 2px solid #747474;
+  font-size: .77rem;
+}
+.pedido-papel__cabecalho img { width: min(100%, 280px); height: auto; }
+.pedido-papel__cabecalho address { display: grid; gap: 2px; font-size: .72rem; font-style: normal; }
+.pedido-papel__cabecalho h3, .pedido-papel__titulo { color: #970a0a; font: bold clamp(.92rem, 3vw, 1.25rem)/1.15 Arial, sans-serif; }
+.pedido-papel__cabecalho > strong:nth-last-child(2) { text-align: center; }
+.pedido-campos { min-inline-size: 0; border: 1px solid #474747; }
+.pedido-linha { display: grid; grid-template-columns: minmax(0, 1fr) clamp(12px, 5%, 36px); }
+.pedido-linha + .pedido-linha { border-top: 1px solid #474747; }
+.pedido-linha__campos { display: grid; grid-template-columns: repeat(var(--pedido-colunas), minmax(0, 1fr)); }
+.pedido-linha__margem { border-left: 1px solid #474747; }
+.pedido-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; padding: 5px 8px; font-size: .8rem; }
+.pedido-celula + .pedido-celula { border-left: 1px solid #474747; }
+.pedido-celula input:not([type='radio']):not([type='checkbox']), .pedido-celula textarea {
+  flex: 1 1 90px;
+  min-width: 0;
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.pedido-celula input:focus, .pedido-celula textarea:focus { outline: 1px solid #865d47; }
+.pedido-celula--texto, .pedido-itens { align-items: start; flex-direction: column; }
+.pedido-celula--texto textarea { flex: auto; resize: vertical; }
+.pedido-opcoes label, .pedido-itens label { display: inline-flex; align-items: baseline; gap: 4px; font-weight: normal; }
+.pedido-itens ul { margin: 0; padding: 0; list-style: none; }
+.pedido-itens li { padding: 2px 0; }
+@media (max-width: 520px) {
+  .pedido-linha__campos { grid-template-columns: 1fr; }
+  .pedido-celula + .pedido-celula { border-left: 0; border-top: 1px solid #ddd; }
+}

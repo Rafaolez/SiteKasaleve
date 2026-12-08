@@ -1,118 +1,81 @@
-import { createContext, useState, useEffect } from "react";
-import { api, ApiError } from "../../services/api";
+import { createContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { api } from '../../services/api';
 
 export const AuthContext = createContext();
 
-function AuthProvider({ children }) {
-    // Começa como "carregando" e confirma com o backend se já existe uma sessão
-    // válida (cookie httpOnly) antes de decidir o estado de login — isso evita
-    // both um "flash" de conteúdo protegido e a necessidade de guardar token no
-    // localStorage (mais seguro contra roubo de token via XSS).
-   
-   
-    /*const [loggedin, setLoggedin] = useState(() => !!localStorage.getItem('token'));
-    const [role, setRole] = useState(() => localStorage.getItem('role') || null);//Quando tiver a API, somente par isso*/
-
-    const [loggedin, setLoggedin] = useState(false);
-    const [role, setRole] = useState(null);
-
-    const [carregandoSessao, setCarregandoSessao] = useState(true);
-
-    const [id, setId] = useState(null);
-    const [error, setError] = useState(null);
-    const [user, setUser] = useState(null);
-
-    // Dados do Cliente
-    const [client, setCliente] = useState([]);
-    const [IdPegaCliente, setIdPegaCliente] = useState(null);
-    const clienteSelecionado = client.find(item => item.id === IdPegaCliente);
-
-    // Ao carregar o app, verifica se já existe uma sessão ativa no backend.
-    useEffect(() => {
-        (async () => {
-            try {
-                const usuario = await api.get('/api/auth/me');
-                aplicarUsuarioLogado(usuario);
-            } catch {
-                // Sem sessão ativa — comportamento normal para quem ainda não logou.
-            } finally {
-                setCarregandoSessao(false);
-            }
-        })();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    function aplicarUsuarioLogado(usuario) {
-        setUser(usuario);
-        setId(usuario.usuarioId);
-        setRole(usuario.cargo || 'Vendedora');
-        setLoggedin(true);
-    }
-
-    async function Login(username, password) {
-        setError(null);
-
-        if (!username || !password) {
-            setError('Por favor, preencha todos os campos.');
-            return;
-        }
-
-        try {
-            // O backend espera "Email" — o campo de usuário do formulário deve
-            // conter o email cadastrado.
-            const usuario = await api.post('/api/auth/login', { email: username, senha: password });
-            aplicarUsuarioLogado(usuario);
-        } catch (err) {
-            if (err instanceof ApiError && err.status === 401) {
-                setError('Email ou senha incorretos.');
-            } else {
-                setError('Erro ao conectar com o servidor.');
-            }
-        }
-    }
-
-    // Função de Logout (Boa prática adicionar)
-    async function Logout() {
-        try {
-            await api.post('/api/auth/logout');
-        } catch {
-            // mesmo se a chamada falhar, limpa o estado local
-        }
-        setLoggedin(false);
-        setRole(null);
-        setUser(null);
-        setId(null);
-    }
-
-    async function getCliente() {
-        try {
-            const clientes = await api.get('/api/clientes');
-            setCliente(clientes);
-        } catch (err) {
-            console.error("Erro ao buscar clientes:", err);
-        }
-    }
-
-    return (
-        <AuthContext.Provider value={{
-            loggedin,
-            carregandoSessao,
-            Login,
-            Logout, // Disponibilizando o logout
-            error,
-            user,
-            role,   // NOVO: Disponibilizando o cargo para a Home
-            setLoggedin,
-            id,
-            client,
-            getCliente,
-            setIdPegaCliente,
-            IdPegaCliente,
-            clienteSelecionado,
-        }}>
-            {children}
-        </AuthContext.Provider>
-    );
+export function clientView(c) {
+  const [firstname, ...rest] = c.nome.split(' ');
+  return { ...c, id: c.clienteId, cpf: c.cpfCnpj, email: c.email || '', name: { firstname, lastname: rest.join(' ') },
+    phone: c.telefone || '', address: { city: c.cidade || '', street: c.endereco || '', zipcode: c.cep || '' } };
 }
 
-export default AuthProvider;
+export default function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [carregandoSessao, setCarregandoSessao] = useState(true);
+  const [error, setError] = useState(null);
+  const [client, setCliente] = useState([]);
+  const [IdPegaCliente, setIdPegaCliente] = useState(null);
+  const loggedin = !!user;
+  const [erroClientes, setErroClientes] = useState(null);
+  const consultaClientes = useMemo(() => ({ ativa: !!user, pendente: null, revisao: 0 }), [user]);
+  useEffect(() => {
+    const clear = () => { setUser(null); setCliente([]); setIdPegaCliente(null); };
+    window.addEventListener('kasaleve:unauthorized', clear);
+    return () => window.removeEventListener('kasaleve:unauthorized', clear);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/api/auth/me').then(u => { if (active) setUser(u); }).catch(e => { if (active && e.status !== 401) setError(e.message); })
+      .finally(() => { if (active) setCarregandoSessao(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function Login(email, senha) {
+    setError(null);
+    try { setUser(await api.post('/api/auth/login', { email, senha })); }
+    catch (e) { setUser(null); setError(e.message); }
+  }
+  async function Logout() {
+    try { await api.post('/api/auth/logout'); }
+    catch (e) { setError(e.message); throw e; }
+    setUser(null); setCliente([]); setIdPegaCliente(null);
+  }
+  const getCliente = useCallback(() => {
+    if (!user || !consultaClientes.ativa) return;
+    if (consultaClientes.pendente) return consultaClientes.pendente;
+
+    const revisao = consultaClientes.revisao;
+    consultaClientes.pendente = api.get('/api/clientes')
+      .then(lista => {
+        if (consultaClientes.ativa && revisao === consultaClientes.revisao) {
+          setCliente(lista.map(clientView));
+          setErroClientes(null);
+        }
+      })
+      .catch(err => {
+        if (consultaClientes.ativa && err.status !== 401) setErroClientes(err.message);
+      })
+      .finally(() => { consultaClientes.pendente = null; });
+    return consultaClientes.pendente;
+  }, [user, consultaClientes]);
+
+  const incluirCliente = useCallback(clienteSalvo => {
+    const novo = clientView(clienteSalvo);
+    consultaClientes.revisao += 1;
+    setCliente(lista => [...lista.filter(c => c.id !== novo.id), novo]
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id - b.id));
+  }, [consultaClientes]);
+
+  useEffect(() => {
+    consultaClientes.ativa = true;
+    if (user) getCliente();
+    return () => { consultaClientes.ativa = false; };
+  }, [user, getCliente, consultaClientes]);
+
+  return <AuthContext.Provider value={{ loggedin, carregandoSessao, Login, Logout, error, user,
+    role: user?.cargo || null, id: user?.usuarioId || null, client, getCliente, incluirCliente, erroClientes, setIdPegaCliente, IdPegaCliente,
+    clienteSelecionado: client.find(c => c.id === Number(IdPegaCliente)),
+    setLoggedin: value => { if (!value) setUser(null); }
+  }}>{children}</AuthContext.Provider>;
+}

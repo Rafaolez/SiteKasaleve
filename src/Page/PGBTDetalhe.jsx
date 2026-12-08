@@ -2,7 +2,10 @@ import "../css/PGTDetalhe.css";
 import React, { useContext, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { AuthContext } from "./Context/AuthContext";
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { consultarOrcamento } from '../services/comercial';
+import { exportarPDF } from '../utils/exportarOrcamento';
+import ChecklistPedido from '../components/ChecklistPedido';
 
 function InfoRow({ label, value, icon }) {
     return (
@@ -26,16 +29,18 @@ function formatDateBR(dateStr) {
     return `${d}/${m}/${y}`;
 }
 
-function generatePedidoNumber() {
-    return `PED-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9999)).padStart(4, '0')}`;
-}
-
 function PGBTDetalhe() {
-    const { clienteSelecionado } = useContext(AuthContext);
+    const { clienteSelecionado, role, getCliente } = useContext(AuthContext);
+    const navigate = useNavigate();
+    const [previa, setPrevia] = useState(null);
+    const [pedidoInicial, setPedidoInicial] = useState('');
+    const [carregandoAcao, setCarregandoAcao] = useState(false);
+    const podeChecklist = ['adm', 'admin', 'administrador', 'programador', 'vendedor', 'vendedora'].includes(role?.trim().toLowerCase());
+    const podeInativar = ['Administrador', 'Programador', 'Gerente'].includes(role);
     const [activeTab, setActiveTab] = useState("relatorio");
     const [relatorio, setRelatorio] = useState({ pagamentos: [] });
     const [orcamentos, setOrcamentos] = useState([]);
-    const [conferencias, setConferencias] = useState([]);
+
     const [erro, setErro] = useState('');
     const [salvando, setSalvando] = useState(false);
     const clienteId = clienteSelecionado?.id;
@@ -44,11 +49,11 @@ function PGBTDetalhe() {
     useEffect(() => {
         if (!clienteId) return;
         let ativo = true;
-        api.get(`${base}/operacoes`).then(dados => {
+        api.listAll(`/api/orcamentos?clienteId=${clienteId}`).then(lista => {
             if (!ativo) return;
-            setRelatorio({ pagamentos: dados.pagamentos });
-            setOrcamentos(dados.orcamentos);
-            setConferencias(dados.conferencias);
+            setRelatorio({ pagamentos: [] });
+            setOrcamentos(lista.map(o => ({ ...o, id: o.orcamentoId, valor: o.total, itens: [] })));
+
         }).catch(err => { if (ativo) setErro(err.message); });
         return () => { ativo = false; };
     }, [base, clienteId]);
@@ -59,33 +64,10 @@ function PGBTDetalhe() {
     const [formErrors, setFormErrors] = useState({});
     const [form, setForm] = useState({ descricao: "", valor: "", data: "", status: "pendente" });
 
-    // Checklist state
-    const [checklist, setChecklist] = useState({
-        numeroPedido: "",
-        origemOrcamento: null,
-        origemTitulo: "",
-        dataEmissao: new Date().toISOString().split("T")[0],
-        dataEntrega: "",
-        vendedor: "",
-        itens: [],
-        frete: 0,
-        desconto: 0,
-        formaPagamento: "",
-        observacoes: "",
-        condicoesEntrega: "",
-    });
-
-    const [clSaved, setClSaved] = useState(false);
-
     // Calculados relatório
     const totalRecebido = relatorio.pagamentos.filter(p => p.status === "pago").reduce((s, p) => s + p.valor, 0);
     const totalPendente = relatorio.pagamentos.filter(p => p.status === "pendente").reduce((s, p) => s + p.valor, 0);
     const totalVencido = relatorio.pagamentos.filter(p => p.status === "vencido").reduce((s, p) => s + p.valor, 0);
-
-    // Calculados checklist
-    const checkedItens = checklist.itens.filter(i => i.checked);
-    const subtotal = checkedItens.reduce((s, i) => s + (i.quantidade * i.precoUnitario), 0);
-    const totalGeral = subtotal + (parseFloat(checklist.frete) || 0) - (parseFloat(checklist.desconto) || 0);
 
     if (!clienteSelecionado) {
         return (
@@ -177,96 +159,39 @@ function PGBTDetalhe() {
             setErro(err.message);
         }
     }
-    // ── Checklist helpers ──
-    function gerarChecklist(orc) {
-        setChecklist(prev => ({
-            ...prev,
-            id: null,
-            numeroPedido: generatePedidoNumber(),
-            origemOrcamento: orc.id,
-            origemTitulo: `Orçamento #${orc.id}`,
-            frete: orc.frete,
-            desconto: orc.desconto,
-            dataEmissao: new Date().toISOString().split("T")[0],
-            itens: orc.itens.map((item, idx) => ({
-                ...item,
-                id: String(item.id || idx + 1),
-                checked: false,
-            })),
-        }));
-        setActiveTab("checklist");
-        setClSaved(false);
-    }
-
-    function handleClChange(field, value) {
-        setChecklist(prev => ({ ...prev, [field]: value }));
-        setClSaved(false);
-    }
-
-    function handleItemChange(itemId, field, value) {
-        setChecklist(prev => ({
-            ...prev,
-            itens: prev.itens.map(item => {
-                if (item.id !== itemId) return item;
-                const updated = { ...item, [field]: value };
-                if (field === "quantidade") updated.quantidade = Math.max(1, parseInt(value) || 1);
-                if (field === "precoUnitario") updated.precoUnitario = Math.max(0, parseFloat(value) || 0);
-                return updated;
-            })
-        }));
-        setClSaved(false);
-    }
-
-    function toggleItemCheck(itemId) {
-        setChecklist(prev => ({
-            ...prev,
-            itens: prev.itens.map(item => item.id === itemId ? { ...item, checked: !item.checked } : item)
-        }));
-        setClSaved(false);
-    }
-
-    function addClItem() {
-        setChecklist(prev => ({
-            ...prev,
-            itens: [...prev.itens, {
-                id: crypto.randomUUID(),
-                descricao: "", checked: false, quantidade: 1, precoUnitario: 0,
-            }]
-        }));
-        setClSaved(false);
-    }
-
-    function removeClItem(itemId) {
-        setChecklist(prev => ({
-            ...prev,
-            itens: prev.itens.filter(i => i.id !== itemId)
-        }));
-        setClSaved(false);
-    }
-
-    async function handleSalvarChecklist() {
-        if (salvando) return;
-        setSalvando(true);
+    async function acaoOrcamento(id, pdf) {
+        if (carregandoAcao) return;
+        setCarregandoAcao(true);
         setErro('');
         try {
-            const payload = { ...checklist, dataEntrega: checklist.dataEntrega || null,
-                frete: Number(checklist.frete), desconto: Number(checklist.desconto),
-                itens: checklist.itens.map(i => ({ ...i, id: String(i.id) })) };
-            const url = `${base}/conferencias`;
-            const resultado = checklist.id ? await api.put(`${url}/${checklist.id}`, payload) : await api.post(url, payload);
-            setChecklist(prev => ({ ...prev, id: resultado.id }));
-            setConferencias(prev => [resultado, ...prev.filter(c => c.id !== resultado.id)]);
-            setClSaved(true);
-        } catch (err) {
-            setErro(err.message);
-        } finally {
-            setSalvando(false);
-        }
+            const o = await consultarOrcamento(id);
+            if (!pdf) { setPrevia(o); return; }
+            await exportarPDF({
+                numero: o.orcamentoId, dataEmissao: formatDateBR(o.dataCriacao?.slice(0, 10)),
+                dadosCliente: { ...o.cliente, vendedora: o.vendedora || '' },
+                itens: o.itens, getUnitario: item => item.unitarioPadrao,
+                totalProdutos: o.subTotal, totalGeral: o.total, valorFrete: o.frete,
+                valorDesconto: o.desconto, descontoPerc: o.subTotal ? o.desconto / o.subTotal * 100 : 0,
+                semFrete: !o.frete, observacoes: o.obs || ''
+            });
+        } catch (err) { setErro(err.message); }
+        finally { setCarregandoAcao(false); }
+    }
+
+    async function inativarCliente() {
+        if (carregandoAcao || !window.confirm(`Inativar ${clienteSelecionado.nome}?`)) return;
+        setCarregandoAcao(true);
+        try {
+            await api.delete(base);
+            await getCliente();
+            navigate('/clienti');
+        } catch (err) { setErro(err.message); }
+        finally { setCarregandoAcao(false); }
     }
 
     return (
         <div className="det-detail-page">
-            <div className="det-detail-container">
+            <div className={`det-detail-container${activeTab === "checklist" ? " det-detail-container--checklist" : ""}`}>
                 {erro && <p role="alert">{erro}</p>}
 
                 {/* ── Topo ── */}
@@ -295,9 +220,10 @@ function PGBTDetalhe() {
                     </div>
                     <div className="det-detail-divider" />
                     <div className="det-detail-actions">
-                        <Link to="/clienti" className="link-clean"><button className="det-btn-action det-btn-action--back">← Voltar</button></Link>
-                        <Link to="/editarCliente" className="link-clean"><button className="det-btn-action det-btn-action--edit">✏️ Editar</button></Link>
-                        <button className="det-btn-action det-btn-action--delete">🗑 Excluir</button>
+                        <Link to="/clienti" className="det-acao">← Voltar</Link>
+                        <Link to="/editarCliente" className="det-acao det-acao--primaria">Editar cliente</Link>
+                        {podeInativar && clienteSelecionado.status !== 'Inativo' &&
+                            <button type="button" className="det-acao det-acao--perigo" disabled={carregandoAcao} onClick={inativarCliente}>Inativar cliente</button>}
                     </div>
                 </div>
 
@@ -354,7 +280,7 @@ function PGBTDetalhe() {
                             </div>
                             <div className="report-table-actions">
                                 <span className="report-table-actions__count">{relatorio.pagamentos.length} registro{relatorio.pagamentos.length !== 1 ? "s" : ""}</span>
-                                <button className="report-add-btn" onClick={openAddModal}>
+                                <button className="report-add-btn" disabled title="A API local ainda não registra pagamentos" onClick={openAddModal}>
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                                     Adicionar Pagamento
                                 </button>
@@ -363,7 +289,7 @@ function PGBTDetalhe() {
                                 <div className="report-empty">
                                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
                                     <p>Nenhum pagamento registrado.</p>
-                                    <button className="report-add-btn" onClick={openAddModal}>
+                                    <button className="report-add-btn" disabled title="A API local ainda não registra pagamentos" onClick={openAddModal}>
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                                         Adicionar primeiro pagamento
                                     </button>
@@ -411,7 +337,6 @@ function PGBTDetalhe() {
                                     <div key={orc.id} className="orcamento-item">
                                         <div className="orcamento-item__top">
                                             <div className="orcamento-item__identity">
-                                                <span className="orcamento-item__id">{orc.id}</span>
                                                 <h4 className="orcamento-item__titulo">Orçamento #{orc.id}</h4>
                                             </div>
                                             <div className="orcamento-item__meta">
@@ -429,13 +354,27 @@ function PGBTDetalhe() {
                                                 <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>Emitido: {formatDateBR(orc.dataCriacao?.slice(0, 10))}</span>
                                                 <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>Validade: {formatDateBR(orc.validade?.slice(0, 10)) || '—'}</span>
                                             </div>
-                                            {orc.itens.length > 0 && (
-                                                <button className="cl-generate-btn" onClick={() => gerarChecklist(orc)}>
-                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                                                    Gerar Checklist
+                                            <div className="det-orc-acoes">
+                                                {orc.status === 'Em aberto' ?
+                                                    <Link className="det-acao det-acao--primaria" to={`/Orcamneto?id=${orc.id}&modo=editar`} state={{ voltarCliente: true }}>Editar</Link>
+                                                    : <button className="det-acao" disabled title="Somente orçamentos em aberto podem ser editados">Editar</button>}
+                                                <button className="det-acao" disabled={carregandoAcao} onClick={() => previa?.orcamentoId === orc.id ? setPrevia(null) : acaoOrcamento(orc.id, false)}>
+                                                    {previa?.orcamentoId === orc.id ? 'Fechar prévia' : 'Ver'}
                                                 </button>
-                                            )}
+                                                <button className="det-acao" disabled={carregandoAcao} onClick={() => acaoOrcamento(orc.id, true)}>PDF</button>
+                                                <button className="det-acao" onClick={() => { setPedidoInicial(orc.id); setActiveTab('checklist'); }}>Checklist</button>
+                                            </div>
                                         </div>
+                                        {previa?.orcamentoId === orc.id && (
+                                            <section className="det-orc-previa" aria-label="Prévia do orçamento">
+                                                <ul>{previa.itens.map(item => <li key={item.id}>
+                                                    <span><strong>{item.qtd} × {item.nomeProduto}</strong>{item.nomeExtra && <small>{item.nomeExtra}</small>}</span>
+                                                    <span>{formatCurrency(item.valorTotal)}</span>
+                                                </li>)}</ul>
+                                                <p>Frete {formatCurrency(previa.frete)} · Desconto {formatCurrency(previa.desconto)}</p>
+                                                {previa.obs && <p>{previa.obs}</p>}
+                                            </section>
+                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -444,180 +383,7 @@ function PGBTDetalhe() {
 
                     {/* ═══ CHECKLIST DO PEDIDO ═══ */}
                     {activeTab === "checklist" && (
-                        <div className="report-content cl-content">
-                            {conferencias.map(c => <button key={c.id} className="cl-generate-btn" onClick={() => {
-                                setChecklist({ ...c.dados, id: c.id, dataEntrega: c.dados.dataEntrega || '',
-                                    origemTitulo: `Orçamento #${c.dados.origemOrcamento}` });
-                                setClSaved(false);
-                            }}>Abrir {c.dados.numeroPedido}</button>)}
-                            {checklist.itens.length === 0 ? (
-                                <div className="report-empty">
-                                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                                    <p>Nenhum checklist criado.</p>
-                                    <p className="cl-empty-hint">Vá até a aba "Orçamentos" e clique em "Gerar Checklist" em um orçamento aprovado.</p>
-                                </div>
-                            ) : (
-                                <>
-                                    {/* Cabeçalho do pedido */}
-                                    <div className="cl-header-grid">
-                                        <div className="cl-header-block">
-                                            <span className="cl-header-label">Nº Pedido</span>
-                                            <span className="cl-header-value cl-header-value--num">{checklist.numeroPedido}</span>
-                                        </div>
-                                        <div className="cl-header-block">
-                                            <span className="cl-header-label">Origem</span>
-                                            <span className="cl-header-value">{checklist.origemOrcamento} — {checklist.origemTitulo}</span>
-                                        </div>
-                                        <div className="cl-header-block">
-                                            <span className="cl-header-label">Cliente</span>
-                                            <span className="cl-header-value">{fullName}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="cl-divider" />
-
-                                    {/* Datas e Vendedor */}
-                                    <div className="cl-fields-grid">
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Data Emissão</label>
-                                            <input type="date" className="cl-input" value={checklist.dataEmissao} onChange={e => handleClChange('dataEmissao', e.target.value)} />
-                                        </div>
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Data Entrega Prevista</label>
-                                            <input type="date" className="cl-input" value={checklist.dataEntrega} onChange={e => handleClChange('dataEntrega', e.target.value)} />
-                                        </div>
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Vendedor Responsável</label>
-                                            <input type="text" className="cl-input" placeholder="Nome do vendedor" value={checklist.vendedor} onChange={e => handleClChange('vendedor', e.target.value)} />
-                                        </div>
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Forma de Pagamento</label>
-                                            <select className="cl-input cl-select" value={checklist.formaPagamento} onChange={e => handleClChange('formaPagamento', e.target.value)}>
-                                                <option value="">Selecione</option>
-                                                <option value="pix">PIX</option>
-                                                <option value="boleto">Boleto</option>
-                                                <option value="cartao_credito">Cartão de Crédito</option>
-                                                <option value="cartao_debito">Cartão de Débito</option>
-                                                <option value="transferencia">Transferência Bancária</option>
-                                                <option value="dinheiro">Dinheiro</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div className="cl-divider" />
-
-                                    {/* Tabela de Itens do Checklist */}
-                                    <div className="cl-section-title">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                                        Itens do Pedido
-                                        <span className="cl-progress">{checkedItens.length}/{checklist.itens.length} conferidos</span>
-                                    </div>
-
-                                    <div className="cl-table-wrap">
-                                        <table className="cl-table">
-                                            <thead>
-                                                <tr>
-                                                    <th className="cl-th-check"></th>
-                                                    <th>Item / Serviço</th>
-                                                    <th className="cl-th-qty">Qtd</th>
-                                                    <th className="cl-th-price">Valor Un.</th>
-                                                    <th className="cl-th-total">Subtotal</th>
-                                                    <th className="cl-th-actions"></th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {checklist.itens.map((item) => (
-                                                    <tr key={item.id} className={item.checked ? "cl-row--checked" : ""}>
-                                                        <td className="cl-td-check">
-                                                            <button className={`cl-checkbox ${item.checked ? "cl-checkbox--checked" : ""}`} onClick={() => toggleItemCheck(item.id)}>
-                                                                {item.checked && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                                                            </button>
-                                                        </td>
-                                                        <td>
-                                                            <input type="text" className="cl-item-input" value={item.descricao} onChange={e => handleItemChange(item.id, 'descricao', e.target.value)} placeholder="Descrição do item" />
-                                                        </td>
-                                                        <td className="cl-td-qty">
-                                                            <input type="number" className="cl-item-input cl-item-input--num" value={item.quantidade} onChange={e => handleItemChange(item.id, 'quantidade', e.target.value)} min="1" />
-                                                        </td>
-                                                        <td className="cl-td-price">
-                                                            <input type="text" className="cl-item-input cl-item-input--num" value={item.precoUnitario.toFixed(2).replace('.', ',')} onChange={e => handleItemChange(item.id, 'precoUnitario', e.target.value.replace(',', '.'))} />
-                                                        </td>
-                                                        <td className="cl-td-total">
-                                                            <span className="cl-subtotal">{formatCurrency(item.quantidade * item.precoUnitario)}</span>
-                                                        </td>
-                                                        <td className="cl-td-actions">
-                                                            <button className="cl-remove-btn" onClick={() => removeClItem(item.id)} title="Remover item">
-                                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <button className="cl-add-item-btn" onClick={addClItem}>
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                                        Adicionar Item
-                                    </button>
-
-                                    <div className="cl-divider" />
-
-                                    {/* Resumo de Valores */}
-                                    <div className="cl-totals">
-                                        <div className="cl-totals-row">
-                                            <span>Subtotal ({checkedItens.length} itens conferidos)</span>
-                                            <span>{formatCurrency(subtotal)}</span>
-                                        </div>
-                                        <div className="cl-totals-row">
-                                            <label>Frete</label>
-                                            <input type="text" className="cl-totals-input" value={checklist.frete.toFixed(2).replace('.', ',')} onChange={e => handleClChange('frete', e.target.value.replace(',', '.'))} placeholder="0,00" />
-                                        </div>
-                                        <div className="cl-totals-row">
-                                            <label>Desconto</label>
-                                            <input type="text" className="cl-totals-input" value={checklist.desconto.toFixed(2).replace('.', ',')} onChange={e => handleClChange('desconto', e.target.value.replace(',', '.'))} placeholder="0,00" />
-                                        </div>
-                                        <div className="cl-totals-row cl-totals-row--final">
-                                            <span>Total Geral</span>
-                                            <span className="cl-total-final">{formatCurrency(totalGeral)}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="cl-divider" />
-
-                                    {/* Condições e Observações */}
-                                    <div className="cl-fields-grid cl-fields-grid--full">
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Condições de Entrega</label>
-                                            <textarea className="cl-textarea" rows="2" placeholder="Ex: Entregar na obra, buscar em loja..." value={checklist.condicoesEntrega} onChange={e => handleClChange('condicoesEntrega', e.target.value)} />
-                                        </div>
-                                        <div className="cl-field">
-                                            <label className="cl-field-label">Observações Gerais</label>
-                                            <textarea className="cl-textarea" rows="2" placeholder="Observações adicionais sobre o pedido..." value={checklist.observacoes} onChange={e => handleClChange('observacoes', e.target.value)} />
-                                        </div>
-                                    </div>
-
-                                    {/* Barra de progresso visual */}
-                                    <div className="cl-progress-bar-wrap">
-                                        <div className="cl-progress-bar">
-                                            <div className="cl-progress-bar__fill" style={{ width: `${checklist.itens.length > 0 ? (checkedItens.length / checklist.itens.length) * 100 : 0}%` }}></div>
-                                        </div>
-                                        <span className="cl-progress-text">{checklist.itens.length > 0 ? Math.round((checkedItens.length / checklist.itens.length) * 100) : 0}% concluído</span>
-                                    </div>
-
-                                    {/* Salvar */}
-                                    <div className="cl-save-bar">
-                                        <button className={`cl-save-btn ${clSaved ? "cl-save-btn--saved" : ""}`} disabled={salvando} onClick={handleSalvarChecklist}>
-                                            {clSaved ? (
-                                                <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> Salvo com sucesso!</>
-                                            ) : (
-                                                <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg> Salvar Checklist do Pedido</>
-                                            )}
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                        <ChecklistPedido orcamentos={orcamentos} pedidoInicial={pedidoInicial} podeEditar={podeChecklist} />
                     )}
                 </div>
 

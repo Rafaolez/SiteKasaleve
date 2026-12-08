@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, memo, useRef, useContext } from 'react';
 import '../css/Orcamneto.css';
 import { api } from '../services/api';
-import { cadastrarCliente, consultarCatalogo } from '../services/comercial';
+import { AuthContext } from './Context/AuthContext';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { cadastrarCliente, clienteOrcamento, consultarCatalogo, consultarOrcamento, gravarOrcamento } from '../services/comercial';
 
 
 
 import MenuDeLado from '../components/MenuDeLado';
+import CoresVariacao from '../components/CoresVariacao';
 
 
 
@@ -148,10 +151,14 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
       const p = listaProdutos.find(p => p.variacoes.some(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId)) || null;
       setProdutoSel(p);
       if (p) {
-        const t = getTamposDoProduto(p);
-        setTampoSel(itemInicial._tampo && t?.includes(itemInicial._tampo) ? itemInicial._tampo : (t?.find(tp => temVariacaoParaTampo(p, tp)) || t?.[0] || null));
+        const selecionada = p.variacoes.find(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId);
+        const tampo = selecionada?.tampo || null;
+        setTampoSel(tampo);
+        const opcoes = tampo ? p.variacoes.filter(v => v.tampo === tampo) : p.variacoes;
+        setMedidaIdx(Math.max(0, opcoes.indexOf(selecionada)));
+      } else {
+        setMedidaIdx(0);
       }
-      setMedidaIdx(itemInicial._medidaIdx || 0);
       setQtd(itemInicial.qtd || 1);
     } else {
       setProdutoSel(null);
@@ -340,6 +347,7 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
                   </>
                 )}
 
+                <CoresVariacao variacoes={varsFiltradas} atual={varAtual} onSelecionar={setMedidaIdx} />
                 <p>{varAtual?.descricao}</p>
                 <div className="modal-price-row">
                   <div>
@@ -373,23 +381,38 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
 // ════════════════════════════════════════════════════════
 //  ETAPA 0 — Cliente já existe?
 // ════════════════════════════════════════════════════════
-function EtapaClienteExiste({ onSim, onNao }) {
+function EtapaClienteExiste({ onSim, onNao, lista, carregandoLista, erro, onAbrir }) {
   return (
     <div className="orc-bg">
-      <MenuDeLado/>
-      <div className="orc-gate">
-        <div className="orc-gate__logo">
-          <img className="orc-logo" src="/Imagens/LogoKasaLevePreto.png" alt="Kasaleve" />
-        </div>
-        <div className="orc-gate__card">
-          <h2>Novo Orçamento</h2>
-          <p>Deseja selecionar um cliente cadastrado ou criar um novo?</p>
+      <MenuDeLado />
+      <main className="orc-paper orc-inicio">
+        <header>
+          <h1 className="orc-form-title">Orçamentos</h1>
+          <p className="orc-section__hint">Selecione um cliente para começar um novo orçamento.</p>
           <div className="orc-gate__btns">
-            <button className="orc-gate__btn orc-gate__btn--sim" onClick={onSim}>Selecionar Existente</button>
-            <button className="orc-gate__btn orc-gate__btn--nao" onClick={onNao}>Novo Cliente</button>
+            <button type="button" className="orc-gate__btn orc-gate__btn--sim" onClick={onSim}>Selecionar cliente cadastrado</button>
+            <button type="button" className="orc-gate__btn orc-gate__btn--nao" onClick={onNao}>Cadastrar novo cliente</button>
           </div>
-        </div>
-      </div>
+        </header>
+        {erro && <p role="alert">{erro}</p>}
+        <section className="orc-inicio__salvos" aria-labelledby="orc-salvos-titulo">
+          <h2 id="orc-salvos-titulo">Orçamentos salvos</h2>
+          {carregandoLista && <p role="status">Carregando orçamentos…</p>}
+          {!carregandoLista && !erro && !lista.length && <p>Nenhum orçamento salvo.</p>}
+          {lista.length > 0 && (
+            <ul>
+              {lista.map(o => (
+                <li key={o.orcamentoId}>
+                  <button type="button" className="orc-inicio__registro" onClick={() => onAbrir(o.orcamentoId)}>
+                    <strong>#{o.orcamentoId} · {o.cliente}</strong>
+                    <span>{fmtBRL(o.total)} · {o.status}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
     </div>
   );
 }
@@ -485,8 +508,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
       <td className="center">
         <div
           className="orc-table-img-container"
-          onClick={() => fileInputRef.current.click()}
-          title="Clique para carregar imagem"
+          title="A API de teste não aceita imagens anexadas"
         >
           {item.image
             ? <img src={item.image} className="orc-table-img" alt="" loading="lazy" />
@@ -626,14 +648,17 @@ const CAMPOS_CLIENTE_ORCAMENTO = [
   { nome: 'vendedora', label: 'Vendedora' },
 ];
 
-function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, abrirSalvo }) {
+function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, editarSalvo, abrirSalvo }) {
   const [numeroRascunho] = useState(gerarNumero);
   const numero = salvo?.orcamentoId || numeroRascunho;
   const [dataEmissao] = useState(new Date(salvo?.dataCriacao || Date.now()).toLocaleDateString('pt-BR'));
+  const [freteEdicao, setFreteEdicao] = useState(salvo?.frete ?? 0);
+  const somenteLeitura = !!salvo && !editarSalvo;
   const [observacoes, setObs] = useState(salvo?.obs || '');
   const [descontoPerc, setDescontoPerc] = useState(salvo?.subTotal ? salvo.desconto / salvo.subTotal * 100 : 0);
   const [perfilId, setPerfilId] = useState(salvo?.perfilPreco || 'padrao');
   const [salvando, setSalvando] = useState(false);
+  const [idGravado, setIdGravado] = useState(null);
   const [erro, setErro] = useState('');
 
   async function salvar() {
@@ -641,16 +666,25 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
     setSalvando(true);
     setErro('');
     try {
-      const resultado = await api.post('/api/orcamentos', {
-        clienteId, perfilPreco: perfilId, desconto: descontoPerc, frete: valorFrete, observacoes,
-        documento: Object.fromEntries(Object.entries(dadosCliente).map(([campo, valor]) => [campo, valor === '' ? null : valor])),
-        itens: itens.filter(i => i.nomeProduto.trim()).map(i => ({
-          produtoVariacaoId: i.produtoVariacaoId || null, nome: i.nomeProduto, configuracao: i.nomeExtra,
-          quantidade: Number(i.qtd), valorUnitario: Number(i.unitarioPadrao), desconto: i.descontoItem || 0,
-          imagem: i.image?.startsWith('data:') ? i.image : null
+      const preenchidos = itens.filter(i => (i.nomeProduto || '').trim());
+      if (preenchidos.some(i => i.image?.startsWith('data:'))) {
+        throw new Error('Remova a imagem anexada. A API de teste ainda não aceita imagens no orçamento.');
+      }
+      const id = idGravado ?? await gravarOrcamento({
+        id: editarSalvo ? salvo.orcamentoId : undefined,
+        perfilPreco: perfilId,
+        clienteId, desconto: Math.round(valorDesconto * 100) / 100,
+        valorFrete: Math.round(valorFrete * 100) / 100, observacoes,
+        itens: preenchidos.map(i => ({
+          produtoVariacaoId: i.produtoVariacaoId || null,
+          nomeProdutoLivre: i.produtoVariacaoId ? null : i.nomeProduto,
+          quantidade: Number(i.qtd), valorUnitario: getUnitario(i),
+          valorUnitarioNegociado: i.produtoVariacaoId && (editarSalvo || perfilId === 'lojista' || i.descontoItem > 0) ? getUnitario(i) : null,
+          descricaoItem: i.nomeExtra || null
         }))
       });
-      abrirSalvo(resultado);
+      setIdGravado(id);
+      abrirSalvo(await consultarOrcamento(id));
     } catch (err) {
       setErro(err.message);
     } finally {
@@ -672,10 +706,16 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
   function trocarPerfil(perfil) {
     if (perfil === perfilId) return;
     setPerfilId(perfil);
-    setItens([ITEM_VAZIO()]);
+    if (editarSalvo) {
+      const variacoes = new Map(produtos.flatMap(p => p.variacoes).map(v => [v.produtoVariacaoId, v]));
+      setItens(atual => atual.map(i => {
+        const v = variacoes.get(i.produtoVariacaoId);
+        return v ? { ...i, unitarioPadrao: perfil === 'lojista' ? v.precoLojista : v.preco } : i;
+      }));
+    } else setItens([ITEM_VAZIO()]);
   }
 
-  const setDado = useCallback((field) => (e) => setDadosCliente(p => ({ ...p, [field]: e.target.value })), []);
+
   const addItem = useCallback(() => setItens(p => [...p, ITEM_VAZIO()]), []);
   const removeItem = useCallback((id) => setItens(p => p.filter(i => i.id !== id)), []);
   const updateItem = useCallback((id, field, value) => {
@@ -709,17 +749,17 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
 
   // ← MODIFICADO: Usa getUnitario (com desconto individual) no total
   const { totalProdutos, semFrete, valorFrete, valorDesconto, totalGeral } = useMemo(() => {
-    if (salvo) return {
+    if (somenteLeitura) return {
       totalProdutos: salvo.subTotal, semFrete: salvo.frete === 0, valorFrete: salvo.frete,
       valorDesconto: salvo.desconto, subtotalComDesconto: salvo.subTotal - salvo.desconto, totalGeral: salvo.total
     };
     const total = itens.reduce((acc, i) => acc + Number(i.qtd) * getUnitario(i), 0);
-    const sf = ehRegiaoSemFrete(dadosCliente.cidade);
-    const frete = sf ? 0 : total * FRETE_PERCENT;
+    const frete = editarSalvo ? Number(freteEdicao) : ehRegiaoSemFrete(dadosCliente.cidade) ? 0 : total * FRETE_PERCENT;
+    const sf = frete === 0;
     const desc = (descontoPerc > 0 && descontoPerc <= 100) ? total * (descontoPerc / 100) : 0;
     const subtotal = total - desc;
     return { totalProdutos: total, semFrete: sf, valorFrete: frete, valorDesconto: desc, subtotalComDesconto: subtotal, totalGeral: subtotal + frete };
-  }, [itens, dadosCliente.cidade, descontoPerc, getUnitario, salvo]);
+  }, [itens, dadosCliente.cidade, descontoPerc, getUnitario, salvo, somenteLeitura, editarSalvo, freteEdicao]);
 
   const itemEditando = useMemo(
     () => editandoItemId ? itens.find(i => i.id === editandoItemId) : null,
@@ -1182,7 +1222,7 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
   return (
     <div className="orc-bg">
       <div className="orc-paper">
-        <fieldset disabled={!!salvo || salvando} style={{ border: 0, padding: 0, minWidth: 0 }}>
+        <fieldset disabled={somenteLeitura || !!idGravado || salvando} style={{ border: 0, padding: 0, minWidth: 0 }}>
         <button className="orc-back-link" onClick={onVoltar}>← Voltar</button>
 
         {/* CABEÇALHO */}
@@ -1225,12 +1265,12 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
         {/* CLIENTE */}
         <section className="orc-cliente-bloco orc-cliente-edicao" aria-labelledby="orc-cliente-titulo">
           <h2 id="orc-cliente-titulo" className="orc-form-title">Dados do cliente</h2>
-          <p className="orc-section__hint">Os dados podem ser ajustados para este orçamento.</p>
+          <p className="orc-section__hint">O orçamento usa os dados cadastrados do cliente.</p>
           {clienteId != null && (
             <div className="orc-select-cliente">
               <div className="orc-field">
                 <label htmlFor="orc-cliente-cadastrado">Cliente cadastrado</label>
-                <select id="orc-cliente-cadastrado" className="orc-input" value={clienteId} onChange={trocarCliente}>
+                <select id="orc-cliente-cadastrado" className="orc-input" value={clienteId} onChange={trocarCliente} disabled={editarSalvo}>
                   {!clientes.some(c => c.id === clienteId) && <option value={clienteId}>{dadosCliente.nome}</option>}
                   {clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
@@ -1247,7 +1287,7 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
                   type={tipo || 'text'}
                   maxLength={maxLength}
                   value={dadosCliente[nome] ?? ''}
-                  onChange={setDado(nome)}
+                  readOnly
                 />
               </div>
             ))}
@@ -1321,7 +1361,10 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
           {/* Frete */}
           <div className="orc-resumo__row orc-resumo__row--alt">
             <span className="orc-resumo__label">Frete</span>
-            {semFrete ? (
+            {editarSalvo ? (
+              <input className="orc-resumo__desc-input" aria-label="Valor do frete" type="number" min="0" step="0.01"
+                value={freteEdicao} onChange={e => setFreteEdicao(e.target.value)} />
+            ) : semFrete ? (
               <span className="orc-resumo__frete-isenso">ISENTO</span>
             ) : (
               <span className="orc-resumo__valor">{fmtBRL(valorFrete)}</span>
@@ -1364,9 +1407,9 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
         </div>
 
         </fieldset>
-        {salvo
+        {somenteLeitura
           ? <button className="orc-btn-export" onClick={handleExportar}>EXPORTAR ORÇAMENTO (PDF / DOCX)</button>
-          : <button className="orc-btn-export" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar orçamento'}</button>}
+          : <button className="orc-btn-export" disabled={salvando} onClick={salvar}>{salvando ? 'Aguarde…' : idGravado ? 'Reabrir orçamento salvo' : editarSalvo ? 'Salvar alterações' : 'Salvar orçamento'}</button>}
         {erro && <p role="alert">{erro}</p>}
         {salvo && <button className="orc-back-link" onClick={onVoltar}>← Voltar aos orçamentos</button>}
       </div>
@@ -1387,36 +1430,61 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ab
 //  COMPONENTE PRINCIPAL (roteamento interno)
 // ════════════════════════════════════════════════════════
 export default function Orcamento() {
+  const { loggedin, carregandoSessao } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [etapa, setEtapa] = useState('gate');
   const [clienteInicial, setClienteInicial] = useState(null);
   const [clientes, setClientes] = useState([]);
+  const [buscaCliente, setBuscaCliente] = useState('');
   const [produtos, setProdutos] = useState([]);
   const [salvo, setSalvo] = useState(null);
+  const [editarSalvo, setEditarSalvo] = useState(false);
   const [lista, setLista] = useState([]);
+  const [carregandoLista, setCarregandoLista] = useState(true);
   const [erro, setErro] = useState('');
 
-  function abrirSalvo(orcamento) {
+  function abrirSalvo(orcamento, editar = false) {
+    const podeEditar = editar && orcamento.status === 'Em aberto';
+    setEditarSalvo(podeEditar);
     setSalvo(orcamento);
     setClienteInicial(orcamento.cliente);
     setEtapa('principal');
-    window.history.replaceState(null, '', `?id=${orcamento.orcamentoId}`);
+    window.history.replaceState(window.history.state, '', `?id=${orcamento.orcamentoId}${podeEditar ? '&modo=editar' : ''}`);
   }
 
   useEffect(() => {
-    api.get('/api/clientes').then(setClientes).catch(err => setErro(err.message));
+    if (!loggedin) return;
+    api.get('/api/clientes').then(lista => setClientes(lista.map(clienteOrcamento))).catch(err => setErro(err.message));
     consultarCatalogo().then(setProdutos).catch(err => setErro(err.message));
-    const id = new URLSearchParams(window.location.search).get('id');
+    const parametros = new URLSearchParams(window.location.search);
+    const id = parametros.get('id');
     if (/^\d+$/.test(id || '')) {
-      api.get(`/api/orcamentos/${id}`).then(abrirSalvo).catch(err => setErro(err.message));
+      consultarOrcamento(id).then(o => abrirSalvo(o, parametros.get('modo') === 'editar')).catch(err => setErro(err.message));
     }
-  }, []);
+  }, [loggedin]);
 
   useEffect(() => {
-    if (etapa === 'gate') api.get('/api/orcamentos').then(setLista).catch(err => setErro(err.message));
-  }, [etapa]);
+    if (!loggedin || etapa !== 'gate') return;
+    let ativo = true;
+    setCarregandoLista(true);
+    api.listAll('/api/orcamentos')
+      .then(registros => { if (ativo) setLista(registros); })
+      .catch(err => { if (ativo) setErro(err.message); })
+      .finally(() => { if (ativo) setCarregandoLista(false); });
+    return () => { ativo = false; };
+  }, [etapa, loggedin]);
+
+  if (carregandoSessao) return null;
+  if (!loggedin) return <div className="orc-bg"><Link to="/Login">Entre para criar ou abrir um orçamento.</Link></div>;
 
   function voltar() {
+    if (location.state?.voltarCliente) {
+      navigate('/DetalheCliente');
+      return;
+    }
     setSalvo(null);
+    setEditarSalvo(false);
     setEtapa('gate');
     window.history.replaceState(null, '', window.location.pathname);
   }
@@ -1429,29 +1497,49 @@ export default function Orcamento() {
 
   if (etapa === 'gate') {
     return (
-      <>
-        <EtapaClienteExiste onSim={() => setEtapa('selecionar')} onNao={() => setEtapa('novo')} />
-        <div className="orc-paper orc-paper--narrow">
-          {erro && <p role="alert">{erro}</p>}
-          {lista.length > 0 && <h2>Orçamentos salvos</h2>}
-          {lista.map(o => <p key={o.orcamentoId}><button className="orc-back-link"
-            onClick={() => api.get(`/api/orcamentos/${o.orcamentoId}`).then(abrirSalvo).catch(err => setErro(err.message))}>
-            #{o.orcamentoId} · {o.cliente} · {fmtBRL(o.total)} · {o.status}
-          </button></p>)}
-        </div>
-      </>
+      <EtapaClienteExiste
+        onSim={() => {
+          setBuscaCliente('');
+          setEtapa('selecionar');
+        }}
+        onNao={() => setEtapa('novo')}
+        lista={lista}
+        carregandoLista={carregandoLista}
+        erro={erro}
+        onAbrir={id => consultarOrcamento(id).then(abrirSalvo).catch(err => setErro(err.message))}
+      />
     );
   }
 
   if (etapa === 'selecionar') {
+    const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const termo = normalizar(buscaCliente);
+    const digitos = /^[\d\s()./+-]+$/.test(termo) ? termo.replace(/\D/g, '') : '';
+    const clientesFiltrados = clientes.filter(c =>
+      normalizar(c.nome).includes(termo) ||
+      (digitos && [c.cpf, c.telefone].some(valor => String(valor ?? '').replace(/\D/g, '').includes(digitos)))
+    );
+
     return (
       <div className="orc-bg">
         <div className="orc-paper orc-paper--narrow">
           <button className="orc-back-link" onClick={() => setEtapa('gate')}>← Voltar</button>
           <h2 className="orc-form-title">Selecionar Cliente</h2>
           <p className="orc-section__hint">Escolha um cliente cadastrado para o orçamento.</p>
+          <div className="orc-field orc-busca-cliente">
+            <label htmlFor="orc-busca-cliente">Pesquisar cliente</label>
+            <input
+              id="orc-busca-cliente"
+              className="orc-input"
+              type="search"
+              placeholder="Nome, CPF/CNPJ ou telefone"
+              value={buscaCliente}
+              onChange={event => setBuscaCliente(event.target.value)}
+            />
+          </div>
+          {!clientesFiltrados.length && termo && <p role="status">Nenhum cliente encontrado.</p>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {clientes.map(c => (
+            {clientesFiltrados.map(c => (
               <button
                 key={c.id}
                 onClick={() => iniciarOrcamento(c)}
@@ -1486,11 +1574,12 @@ export default function Orcamento() {
 
   return (
     <TelaOrcamento
-      key={salvo?.orcamentoId || 'novo'}
+      key={`${salvo?.orcamentoId || 'novo'}-${editarSalvo}`}
       clienteInicial={clienteInicial}
       clientes={clientes}
       produtos={produtos}
       salvo={salvo}
+      editarSalvo={editarSalvo}
       abrirSalvo={abrirSalvo}
       onVoltar={voltar}
     />

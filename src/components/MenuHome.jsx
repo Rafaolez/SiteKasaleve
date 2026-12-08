@@ -1,8 +1,11 @@
+import { useContext } from 'react';
+import { AuthContext } from '../Page/Context/AuthContext';
 import { Link } from "react-router-dom";
 import "../css/menuhome.css";
 import Logo from '../Imagens/LogoKasaLeveBranca.png';
 
 function MenuHome() {
+  const { loggedin, carregandoSessao } = useContext(AuthContext);
   return (
     <header className="mh-header">
       {/* Logo */}
@@ -17,10 +20,12 @@ function MenuHome() {
 
       {/* Ações */}
       <div className="mh-actions">
-        <Link to="/Login" className="mh-btn-login">
-          Entrar
-          <span className="mh-btn-login__arrow">→</span>
-        </Link>
+        {!carregandoSessao && !loggedin && (
+          <Link to="/Login" className="mh-btn-login">
+            Entrar
+            <span className="mh-btn-login__arrow">→</span>
+          </Link>
+        )}
       </div>
     </header>
   );
