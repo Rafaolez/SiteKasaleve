@@ -1,9 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Orcamento from './testetstet';
 import { AuthContext } from './Context/AuthContext';
 import { api } from '../services/api';
-import { consultarCatalogo } from '../services/comercial';
+import { consultarCatalogo, consultarCoresOrcamento, consultarOrcamento, gravarOrcamento } from '../services/comercial';
 
 jest.mock('react-router-dom', () => ({
   Link: ({ to, children }) => <a href={to}>{children}</a>,
@@ -15,9 +15,15 @@ jest.mock('../services/api', () => ({ api: { get: jest.fn(), listAll: jest.fn() 
 jest.mock('../services/comercial', () => ({
   clienteOrcamento: cliente => ({ ...cliente, cpf: cliente.cpfCnpj }),
   consultarCatalogo: jest.fn(),
+  consultarCoresOrcamento: jest.fn(),
+  consultarOrcamento: jest.fn(),
+  gravarOrcamento: jest.fn(),
 }));
 
-beforeEach(() => consultarCatalogo.mockResolvedValue([]));
+beforeEach(() => {
+  consultarCatalogo.mockResolvedValue([]);
+  consultarCoresOrcamento.mockResolvedValue([]);
+});
 
 test('reúne criação e orçamentos salvos na tela inicial', async () => {
   api.get.mockResolvedValue([]);
@@ -34,16 +40,20 @@ test('reúne criação e orçamentos salvos na tela inicial', async () => {
   expect(screen.getByRole('heading', { name: 'Cadastro de Cliente' })).toBeInTheDocument();
 });
 
-test('seleciona a cor da variação ao montar o orçamento', async () => {
+test.each([['Padrão', '456,77', 456.77], ['Lojista', '345,62', 345.62]])(
+  'usa o preço %s do produto sem variações e salva cores independentes', async (perfil, preco, valor) => {
   api.get.mockResolvedValue([{ id: 1, clienteId: 1, nome: 'Cliente teste' }]);
   api.listAll.mockResolvedValue([]);
   consultarCatalogo.mockResolvedValueOnce([{
-    id: 10, nome: 'Mesa de teste', descricao: 'Mesa', status: 'Mesa',
-    variacoes: [
-      { produtoVariacaoId: 11, preco: 250, precoLojista: 180, cores: [{ material: 'Alumínio', id: 1, nome: 'Preto', hex: '#000000' }] },
-      { produtoVariacaoId: 12, preco: 320, precoLojista: 220, cores: [{ material: 'Alumínio', id: 2, nome: 'Azul', hex: '#1E40AF' }] },
-    ],
+    id: 10, nome: 'Caminha pet', descricao: '', status: 'Cadeira',
+    valorFinal: 456.77, valorLogista: 345.62, variacoes: [],
   }]);
+  consultarCoresOrcamento.mockResolvedValue([
+    { nome: 'Alumínio', cores: [{ id: 1, nome: 'Azul', hexCor: '#1E40AF' }] },
+    { nome: 'Corda', cores: [{ id: 2, nome: 'Areia' }] },
+  ]);
+  gravarOrcamento.mockResolvedValue(42);
+  consultarOrcamento.mockResolvedValue({ orcamentoId: 42, cliente: { id: 1, nome: 'Cliente teste' }, itens: [] });
   const showModal = HTMLDialogElement.prototype.showModal;
   const close = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
@@ -52,15 +62,30 @@ test('seleciona a cor da variação ao montar o orçamento', async () => {
     render(<AuthContext.Provider value={{ loggedin: true }}><Orcamento /></AuthContext.Provider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Selecionar cliente cadastrado' }));
     fireEvent.click(await screen.findByRole('button', { name: /Cliente teste/ }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(perfil, 'i') }));
     fireEvent.click(screen.getByRole('button', { name: /Selecionar do catálogo/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Mesa de teste/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Caminha pet/ }));
     const modal = within(screen.getByRole('dialog'));
-    fireEvent.click(modal.getByRole('button', { name: 'Azul' }));
-    expect(modal.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true');
-    expect(modal.getByText(/320,00/)).toBeInTheDocument();
+    expect(modal.queryByText('Tipo de Tampo:')).not.toBeInTheDocument();
+    expect(modal.getByText(new RegExp(preco))).toBeInTheDocument();
+    fireEvent.click(await modal.findByRole('button', { name: 'Azul' }));
+    fireEvent.click(modal.getByRole('button', { name: 'Corda' }));
+    expect(modal.queryByRole('button', { name: 'Azul' })).not.toBeInTheDocument();
+    fireEvent.click(modal.getByRole('button', { name: 'Areia' }));
+    fireEvent.click(modal.getByRole('button', { name: '+' }));
     fireEvent.click(modal.getByRole('button', { name: 'Confirmar Seleção' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/Alumínio: Azul · Corda: Areia/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: perfil === 'Padrão' ? /lojista/i : /padrão/i }));
+    expect(screen.getByDisplayValue(perfil === 'Padrão' ? '345.62' : '456.77')).toBeInTheDocument();
+    expect(screen.getByText(/Alumínio: Azul · Corda: Areia/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(perfil, 'i') }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar orçamento' })); });
+    expect(gravarOrcamento).toHaveBeenCalledWith(expect.objectContaining({ itens: [
+      expect.objectContaining({ produtoId: 10, produtoBase: true, nomeProdutoLivre: null, quantidade: 2, valorUnitario: valor, descricaoItem: 'Cores: Alumínio: Azul · Corda: Areia' }),
+    ] }));
   } finally {
+    window.history.replaceState(null, '', window.location.pathname);
     HTMLDialogElement.prototype.showModal = showModal;
     HTMLDialogElement.prototype.close = close;
   }

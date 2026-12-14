@@ -3,12 +3,13 @@ import '../css/Orcamneto.css';
 import { api } from '../services/api';
 import { AuthContext } from './Context/AuthContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { cadastrarCliente, clienteOrcamento, consultarCatalogo, consultarOrcamento, gravarOrcamento } from '../services/comercial';
+import { cadastrarCliente, clienteOrcamento, consultarCatalogo, consultarCoresOrcamento, consultarOrcamento, gravarOrcamento } from '../services/comercial';
 
 
 
 import MenuDeLado from '../components/MenuDeLado';
-import CoresVariacao from '../components/CoresVariacao';
+import '../css/CoresVariacao.css';
+import { opcoesDeMedida } from '../utils/opcoesProduto';
 
 
 
@@ -137,6 +138,19 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   const [tampoSel, setTampoSel] = useState(null);
   const [medidaIdx, setMedidaIdx] = useState(0);
   const [qtd, setQtd] = useState(1);
+  const [paleta, setPaleta] = useState(null);
+  const [erroPaleta, setErroPaleta] = useState('');
+  const [material, setMaterial] = useState('Alumínio');
+  const [cores, setCores] = useState({});
+
+  useEffect(() => {
+    if (!aberto || paleta) return;
+    let ativo = true;
+    setErroPaleta('');
+    consultarCoresOrcamento().then(lista => { if (ativo) setPaleta(lista); })
+      .catch(() => { if (ativo) setErroPaleta('Não foi possível carregar as cores cadastradas.'); });
+    return () => { ativo = false; };
+  }, [aberto, paleta]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -148,7 +162,8 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
   useEffect(() => {
     if (!aberto) return;
     if (itemInicial?.nomeProduto && listaProdutos) {
-      const p = listaProdutos.find(p => p.variacoes.some(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId)) || null;
+      const p = listaProdutos.find(p => p.id === itemInicial.produtoId ||
+        p.variacoes.some(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId)) || null;
       setProdutoSel(p);
       if (p) {
         const selecionada = p.variacoes.find(v => v.produtoVariacaoId === itemInicial.produtoVariacaoId);
@@ -206,8 +221,18 @@ function ModalSeletorProduto({ aberto, onFechar, onSelecionar, itemInicial, list
     }
     setMedidaIdx(0);
     setQtd(1);
+    const salvas = itemInicial?.nomeExtra?.split(/(?:^|\n)Cores: /)[1];
+    const mesmoProduto = produto.id === itemInicial?.produtoId ||
+      produto.variacoes.some(v => v.produtoVariacaoId === itemInicial?.produtoVariacaoId) ||
+      (salvas && !itemInicial.produtoId && !itemInicial.produtoVariacaoId && produto.nome === itemInicial.nomeProduto);
+    const restauradas = Object.fromEntries((salvas?.split(' · ') || [])
+      .map(opcao => opcao.match(/^(Alumínio|Corda|Fibra|Tecido): (.+)$/))
+      .filter(Boolean).map(([, tipo, nome]) => [tipo, nome]));
+    const coresAnteriores = itemInicial?._cores;
+    setCores(mesmoProduto ? (Object.keys(coresAnteriores || {}).length ? coresAnteriores : restauradas) : {});
+    setMaterial('Alumínio');
     setStep('detail');
-  }, []);
+  }, [itemInicial]);
 
   const handleTampoClick = useCallback((t) => {
     if (!temVariacaoParaTampo(produtoSel, t)) return;
@@ -221,25 +246,33 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
     ? (produtoSel?.variacoes || []).filter(v => v.tampo === tampoSel)
     : (produtoSel?.variacoes || []);
   const varAtual = varsFiltradas[medidaIdx] || varsFiltradas[0];
+  const preco = Number(varAtual?.preco ?? produtoSel?.precoBase);
+  const precoDisponivel = Number.isFinite(preco) && preco > 0;
+  const coresMaterial = paleta?.find(grupo => grupo.nome === material)?.cores || [];
   const imgAtual = varAtual?.img || produtoSel?.img;
+  const medidas = opcoesDeMedida(varsFiltradas, varAtual);
+  const temVariacoesSemMedida = !medidas.length && varsFiltradas.length > 1;
 
   const handleConfirmar = useCallback(() => {
-    if (!varAtual?.preco || !produtoSel) return;
+    if (!precoDisponivel || !produtoSel) return;
     const detalhes = [];
-    if (varAtual.tampo) detalhes.push(`Tampo: ${varAtual.tampo}`);
-    if (varAtual.medida) detalhes.push(varAtual.medida);
+    if (varAtual?.tampo) detalhes.push(`Tampo: ${varAtual.tampo}`);
+    if (varAtual?.medida) detalhes.push(varAtual.medida);
+    const resumoCores = Object.entries(cores).map(([tipo, nome]) => `${tipo}: ${nome}`).join(' · ');
     // ← NÃO sobrescreve descontoItem — mantém o desconto individual que já existia
     onSelecionar({
-      produtoVariacaoId: varAtual.produtoVariacaoId,
+      produtoId: produtoSel.id,
+      produtoVariacaoId: varAtual?.produtoVariacaoId ?? null,
       nomeProduto: produtoSel.nome,
       image: imgAtual || '',
-      unitarioPadrao: varAtual.preco,
-      nomeExtra: varAtual.descricao || detalhes.join(' / '),
+      unitarioPadrao: preco,
+      nomeExtra: [varAtual?.descricao || detalhes.join(' / '), resumoCores && `Cores: ${resumoCores}`].filter(Boolean).join('\n'),
+      _cores: cores,
       qtd,
-      _tampo: varAtual.tampo || '',
+      _tampo: varAtual?.tampo || '',
       _medidaIdx: medidaIdx,
     });
-  }, [varAtual, produtoSel, imgAtual, qtd, medidaIdx, onSelecionar]);
+  }, [varAtual, produtoSel, imgAtual, qtd, medidaIdx, onSelecionar, preco, precoDisponivel, cores]);
 
   if (!aberto) return null;
 
@@ -309,7 +342,7 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
                 <h3 className="modal-nome">{produtoSel?.nome}</h3>
                 <p className="modal-desc">{produtoSel?.descricao}</p>
 
-                {eMesa && tamposExibidos && tamposExibidos.length > 1 && (
+                {tamposExibidos.length > 0 && (
                   <>
                     <label className="modal-section-label">Tipo de Tampo:</label>
                     <div className="modal-pill-row">
@@ -330,9 +363,22 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
                   </>
                 )}
 
-                {varsFiltradas.length > 1 && (
+                {medidas.length > 0 && (
                   <>
-                    <label className="modal-section-label">{eMesa ? 'Medida:' : 'Variação:'}</label>
+                    <label className="modal-section-label">Medida:</label>
+                    <div className="modal-pill-row">
+                      {medidas.map(({ texto, indice, selecionada }) => (
+                        <button key={texto} onClick={() => setMedidaIdx(indice)} aria-pressed={selecionada}
+                          className={`modal-pill${selecionada ? ' modal-pill--ativo' : ''}`}>
+                          {texto}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {temVariacoesSemMedida && (
+                  <>
+                    <label className="modal-section-label">Variação:</label>
                     <div className="modal-pill-row">
                       {varsFiltradas.map((v, i) => (
                         <button
@@ -347,12 +393,36 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
                   </>
                 )}
 
-                <CoresVariacao variacoes={varsFiltradas} atual={varAtual} onSelecionar={setMedidaIdx} />
+                <section className="orc-paleta-cores" aria-label="Personalização de cores">
+                  <label className="modal-section-label">Personalização de cores:</label>
+                  {erroPaleta && <p role="status">{erroPaleta}</p>}
+                  {!paleta && !erroPaleta && <p role="status">Carregando cores…</p>}
+                  {paleta && <>
+                    <div className="modal-pill-row" role="group" aria-label="Material">
+                      {paleta.map(grupo => <button key={grupo.nome} type="button" aria-pressed={material === grupo.nome}
+                        className={`modal-pill${material === grupo.nome ? ' modal-pill--ativo' : ''}`}
+                        onClick={() => setMaterial(grupo.nome)}>{grupo.nome}</button>)}
+                    </div>
+                    <div className="orc-paleta-opcoes" role="group" aria-label={`Cores de ${material}`}>
+                      {coresMaterial.map(cor => {
+                        const nome = cor.nome || cor.corAluminioCor;
+                        const marcada = cores[material] === nome;
+                        const hex = /^#[0-9a-f]{6}$/i.test(cor.hexCor || '') ? cor.hexCor : undefined;
+                        return <button key={cor.id} type="button" aria-pressed={marcada} onClick={() => setCores(atuais => {
+                          const proximas = { ...atuais };
+                          if (marcada) delete proximas[material]; else proximas[material] = nome;
+                          return proximas;
+                        })}><span className="cpro-cor-amostra" aria-hidden="true" style={hex ? { background: hex } : undefined} />{nome}</button>;
+                      })}
+                      {!coresMaterial.length && <p>Nenhuma cor cadastrada para este material.</p>}
+                    </div>
+                  </>}
+                </section>
                 <p>{varAtual?.descricao}</p>
                 <div className="modal-price-row">
                   <div>
                     <p className="modal-price-label">Preço unitário</p>
-                    <p className="modal-price-value">{varAtual?.preco ? fmtBRL(varAtual.preco) : '—'}</p>
+                    <p className="modal-price-value">{precoDisponivel ? fmtBRL(preco) : '—'}</p>
                   </div>
                   <div className="modal-qty-box">
                     <button className="modal-qty-btn" onClick={() => setQtd(q => Math.max(1, q - 1))}>−</button>
@@ -365,9 +435,9 @@ const eMesa = produtoSel?.variacoes?.some(v => v.tampo);
             <div className="orc-modal-footer">
               <button className="modal-btn-back" onClick={() => setStep('grid')}>← Voltar</button>
               <button
-                className={`modal-btn-confirm${varAtual?.preco ? '' : ' modal-btn-confirm--disabled'}`}
+                className={`modal-btn-confirm${precoDisponivel ? '' : ' modal-btn-confirm--disabled'}`}
                 onClick={handleConfirmar}
-                disabled={!varAtual?.preco}
+                disabled={!precoDisponivel}
               >
                 Confirmar Seleção
               </button>
@@ -529,7 +599,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             <input
               type="text"
               value={item.nomeProduto}
-              readOnly={!!item.produtoVariacaoId}
+              readOnly={Boolean(item.produtoVariacaoId || item.produtoId)}
               onChange={e => onUpdateItem(item.id, 'nomeProduto', e.target.value)}
               placeholder="Nome do produto..."
               className="orc-input-item-nome"
@@ -541,7 +611,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             >
               🗂️
             </button>
-            {item.produtoVariacaoId && <button type="button" className="orc-btn-catalogo"
+            {(item.produtoVariacaoId || item.produtoId) && <button type="button" className="orc-btn-catalogo"
               title="Converter em item manual" onClick={() => onUpdateItem(item.id, 'produtoVariacaoId', null)}>Manual</button>}
           </div>
         ) : (
@@ -555,7 +625,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             <input
               type="text"
               value={item.nomeProduto}
-              readOnly={!!item.produtoVariacaoId}
+              readOnly={Boolean(item.produtoVariacaoId || item.produtoId)}
               onChange={e => onUpdateItem(item.id, 'nomeProduto', e.target.value)}
               placeholder="ou digite o nome manualmente..."
               className="orc-input-item-nome orc-input-item-nome--vazio"
@@ -613,7 +683,7 @@ const ItemRow = memo(function ItemRow({ item, unitario, onAbrirModal, onUpdateIt
             step="0.01"
             min="0"
             value={unitario || 0}
-            readOnly={!!item.produtoVariacaoId}
+            readOnly={Boolean(item.produtoVariacaoId || item.produtoId)}
             onChange={e => onUpdateItem(item.id, 'unitarioPadrao', Number(e.target.value))}
             style={{ textAlign: 'right', width: '100%', border: '1px solid var(--brand-light)', borderRadius: '4px', padding: '4px' }}
           />
@@ -677,9 +747,11 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ed
         valorFrete: Math.round(valorFrete * 100) / 100, observacoes,
         itens: preenchidos.map(i => ({
           produtoVariacaoId: i.produtoVariacaoId || null,
-          nomeProdutoLivre: i.produtoVariacaoId ? null : i.nomeProduto,
+          produtoId: i.produtoId || null,
+          produtoBase: Boolean(i.produtoId && !i.produtoVariacaoId),
+          nomeProdutoLivre: i.produtoVariacaoId || i.produtoId ? null : i.nomeProduto,
           quantidade: Number(i.qtd), valorUnitario: getUnitario(i),
-          valorUnitarioNegociado: i.produtoVariacaoId && (editarSalvo || perfilId === 'lojista' || i.descontoItem > 0) ? getUnitario(i) : null,
+          valorUnitarioNegociado: (i.produtoVariacaoId || i.produtoId) && (editarSalvo || i.descontoItem > 0) ? getUnitario(i) : null,
           descricaoItem: i.nomeExtra || null
         }))
       });
@@ -706,20 +778,25 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ed
   function trocarPerfil(perfil) {
     if (perfil === perfilId) return;
     setPerfilId(perfil);
-    if (editarSalvo) {
-      const variacoes = new Map(produtos.flatMap(p => p.variacoes).map(v => [v.produtoVariacaoId, v]));
-      setItens(atual => atual.map(i => {
-        const v = variacoes.get(i.produtoVariacaoId);
-        return v ? { ...i, unitarioPadrao: perfil === 'lojista' ? v.precoLojista : v.preco } : i;
-      }));
-    } else setItens([ITEM_VAZIO()]);
+    const variacoes = new Map(produtos.flatMap(p => p.variacoes).map(v => [v.produtoVariacaoId, v]));
+    const produtosPorId = new Map(produtos.map(p => [p.id, p]));
+    setItens(atual => atual.map(i => {
+      const variacao = variacoes.get(i.produtoVariacaoId);
+      const produto = !i.produtoVariacaoId ? produtosPorId.get(i.produtoId) : null;
+      const preco = perfil === 'lojista' ? variacao?.precoLojista ?? produto?.valorLogista : variacao?.preco ?? produto?.valorFinal;
+      return preco == null ? i : { ...i, unitarioPadrao: preco };
+    }));
   }
 
 
   const addItem = useCallback(() => setItens(p => [...p, ITEM_VAZIO()]), []);
   const removeItem = useCallback((id) => setItens(p => p.filter(i => i.id !== id)), []);
   const updateItem = useCallback((id, field, value) => {
-    setItens(prev => prev.map(item => item.id !== id ? item : { ...item, [field]: value }));
+    setItens(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      if (field === 'produtoVariacaoId' && value === null) return { ...item, produtoVariacaoId: null, produtoId: null };
+      return { ...item, [field]: value };
+    }));
   }, []);
   const selecionarProdutoParaItem = useCallback((dados) => {
     if (!editandoItemId) return;
@@ -735,7 +812,8 @@ function TelaOrcamento({ clienteInicial, onVoltar, clientes, produtos, salvo, ed
   const abrirModalPara = useCallback((id) => setEditandoItemId(id), []);
 
   const listaAtual = useMemo(() => produtos.map(p => ({
-    ...p, variacoes: p.variacoes.map(v => ({ ...v, preco: perfilId === 'lojista' ? v.precoLojista : v.preco }))
+    ...p, precoBase: perfilId === 'lojista' ? p.valorLogista : p.valorFinal,
+    variacoes: p.variacoes.map(v => ({ ...v, preco: perfilId === 'lojista' ? v.precoLojista : v.preco }))
   })), [produtos, perfilId]);
 
   // ← MODIFICADO: Aplica desconto individual invisível

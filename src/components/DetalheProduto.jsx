@@ -32,7 +32,7 @@ function FotoVariacao({ arquivo }) {
     return arquivo && previa ? <img src={previa} alt="Prévia da foto da variação" className="cpro-variacao-preview" /> : null;
 }
 
-export default function DetalheProduto({ produto, onImagemAlterada }) {
+export default function DetalheProduto({ produto, podeGerenciar, onImagemAlterada }) {
     const [foto, setFoto] = useState(produto.image);
     const [variacoes, setVariacoes] = useState([]);
     const [estadoLista, setEstadoLista] = useState('carregando');
@@ -44,9 +44,6 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
     const [arquivoVariacao, setArquivoVariacao] = useState(null);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
     const [atributos, setAtributos] = useState({});
-    const [coresAluminio, setCoresAluminio] = useState([]);
-    const [estadoCores, setEstadoCores] = useState('carregando');
-    const [corAluminio, setCorAluminio] = useState('');
     const [editando, setEditando] = useState(null);
     const [excluindo, setExcluindo] = useState(null);
     const tituloFormulario = useRef(null);
@@ -55,7 +52,6 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
     function fecharFormulario() {
         setArquivoVariacao(null);
         setAtributos({});
-        setCorAluminio('');
         setEditando(null);
         setMostrarFormulario(false);
     }
@@ -68,7 +64,6 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
         setErroVariacao('');
         setMensagem('');
         setEditando(variacao);
-        setCorAluminio(String(variacao?.aluminioCorId ?? ''));
         setArquivoVariacao(null);
         setAtributos(Object.fromEntries(Object.keys(tiposVariacao)
             .filter(tipo => variacao?.[tipo])
@@ -103,13 +98,6 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
                 setEstadoLista('pronto');
             })
             .catch(() => { if (ativo) setEstadoLista('erro'); });
-        api.get('/api/cores-aluminio')
-            .then(cores => {
-                if (!ativo) return;
-                setCoresAluminio(cores);
-                setEstadoCores('pronto');
-            })
-            .catch(() => { if (ativo) setEstadoCores('erro'); });
         return () => { ativo = false; };
     }, [produto.id]);
 
@@ -139,22 +127,18 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
         const detalhes = Object.fromEntries(Object.keys(tiposVariacao)
             .map(tipo => [tipo, atributos[tipo]?.trim() || null]));
         const valoresPreenchidos = Object.values(detalhes).filter(Boolean);
-        const aluminioCorId = corAluminio ? Number(corAluminio) : null;
-        const mesmaCor = aluminioCorId === (editando?.aluminioCorId ?? null);
-        const corNome = coresAluminio.find(cor => cor.id === aluminioCorId)?.nome;
         setErroVariacao('');
         setMensagem('');
         const podeManterSemAtributos = editando && !Object.keys(tiposVariacao).some(tipo => editando[tipo]);
-        if ((!valoresPreenchidos.length && !aluminioCorId && !podeManterSemAtributos) ||
+        if ((!valoresPreenchidos.length && !podeManterSemAtributos) ||
             valoresPreenchidos.length !== Object.keys(atributos).length) {
-            setErroVariacao('Escolha uma cor de alumínio ou adicione e preencha uma característica.');
+            setErroVariacao('Adicione e preencha uma característica da variação.');
             return;
         }
         const dados = {
-            nomeOpcao: ([...new Set([...valoresPreenchidos, corNome].filter(Boolean))].join(' · ') ||
+            nomeOpcao: ([...new Set(valoresPreenchidos)].join(' · ') ||
                 editando?.nomeOpcao || editando?.sku).slice(0, 120),
             ...detalhes,
-            ...(!mesmaCor && { aluminioCorId, ...(editando && { atualizarCorAluminio: true }) }),
             valorLogista: Number(String(valores.get('valorLogista')).replace(',', '.')),
             valorFinal: Number(String(valores.get('valorFinal')).replace(',', '.')),
         };
@@ -195,11 +179,11 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
             <section className="cpro-product-detail" aria-labelledby="produto-detalhe-titulo">
                 <div className="cpro-foto-produto">
                     {foto ? <img src={foto} alt={produto.title} /> : <p className="cpro-foto-vazia">Produto sem foto</p>}
-                    <label className="cpro-escolher-foto">
+                    {podeGerenciar && <label className="cpro-escolher-foto">
                         <span>{salvandoFoto ? 'Salvando foto…' : foto ? 'Trocar foto do computador' : 'Escolher foto do computador'}</span>
                         <input aria-label={foto ? 'Trocar foto do computador' : 'Escolher foto do computador'}
                             type="file" accept="image/jpeg,image/png,image/webp" disabled={salvandoFoto} onChange={trocarFoto} />
-                    </label>
+                    </label>}
                     {erroFoto && <p role="alert">{erroFoto}</p>}
                 </div>
                 <div>
@@ -216,7 +200,7 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
             <section className="cpro-variacoes" aria-labelledby="cpro-variacoes-titulo">
                 <header>
                     <h2 id="cpro-variacoes-titulo">Variações e fotos</h2>
-                    {!mostrarFormulario && <button type="button" className="btn-primary" disabled={estadoLista === 'carregando'}
+                    {podeGerenciar && !mostrarFormulario && <button type="button" className="btn-primary" disabled={estadoLista === 'carregando'}
                         onClick={() => abrirFormulario()}>Adicionar variação</button>}
                 </header>
                 {mensagem && <p role="status">{mensagem}</p>}
@@ -240,39 +224,26 @@ export default function DetalheProduto({ produto, onImagemAlterada }) {
                                             {Object.entries(tiposVariacao).map(([campo, tipo]) => v[campo] && (
                                                 <div key={campo}><dt>{tipo.nome}</dt><dd>{v[campo]}</dd></div>
                                             ))}
-                                            {v.aluminioCorId && <div><dt>Cor do alumínio</dt><dd>
-                                                {coresAluminio.find(cor => cor.id === v.aluminioCorId)?.nome || 'Vinculada'}
-                                            </dd></div>}
                                             <div><dt>Lojista</dt><dd>{moeda.format(v.valorLogista ?? produto.valorLogista)}</dd></div>
                                             <div><dt>Cliente final</dt><dd>{moeda.format(v.valorFinal ?? produto.price)}</dd></div>
                                         </dl>
                                         {v.img && <img className="cpro-variacao-preview" src={imagemProdutoUrl(v.img)} alt={v.nomeOpcao ? `Foto da variação ${v.nomeOpcao}` : 'Foto da variação'} />}
-                                        <div className="cpro-variacao-acoes">
+                                        {podeGerenciar && <div className="cpro-variacao-acoes">
                                             <button type="button" className="btn-action btn-action--edit" disabled={salvandoVariacao || excluindo !== null}
                                                 onClick={() => abrirFormulario(v)}>Editar variação</button>
                                             <button type="button" className="btn-action btn-action--delete" disabled={salvandoVariacao || excluindo !== null}
                                                 onClick={() => excluirVariacao(v)}>{excluindo === v.produtoVariacaoId ? 'Excluindo…' : 'Excluir variação'}</button>
-                                        </div>
+                                        </div>}
                                     </div>
                                 </details>
                             </li>
                         ))}
                     </ul>
                 )}
-                {mostrarFormulario && (
+                {podeGerenciar && mostrarFormulario && (
                     <form key={editando?.produtoVariacaoId ?? 'nova'} className="cpro-variacao-form" onSubmit={salvarVariacao} aria-labelledby="nova-variacao-titulo">
                         <h3 id="nova-variacao-titulo" ref={tituloFormulario} tabIndex={-1}>{editando ? 'Editar variação' : 'Nova variação'}</h3>
                         <div className="cpro-variacao-campos">
-                            <label>Cor do alumínio
-                                <select className="cc-input cc-select" value={corAluminio}
-                                    onChange={event => setCorAluminio(event.target.value)}
-                                    disabled={salvandoVariacao || estadoCores !== 'pronto'}>
-                                    <option value="">Sem cor de alumínio</option>
-                                    {coresAluminio.map(cor => <option key={cor.id} value={cor.id}>{cor.nome}</option>)}
-                                </select>
-                                {estadoCores === 'carregando' && <small>Carregando cores…</small>}
-                                {estadoCores === 'erro' && <small role="alert">Não foi possível carregar as cores de alumínio.</small>}
-                            </label>
                             {tiposDisponiveis.length > 0 && <label>Adicionar tipo de variação
                                 <select className="cc-input cc-select" value="" disabled={salvandoVariacao}
                                     onChange={event => {

@@ -106,6 +106,7 @@ function CradastroPro() {
     }
 
     const cargosPermitidos = ['Programador', 'Chefa', 'GerenteVendas', 'Administrador', 'ADM', 'Gerente'];
+    const podeGerenciar = ['Administrador', 'Programador', 'Gerente'].includes(role);
     const roleFormatado = (role || '').toLowerCase().trim();
     const cargosFormatados = cargosPermitidos.map(cargo => cargo.toLowerCase().trim());
 
@@ -121,7 +122,7 @@ function CradastroPro() {
         );
     }
 
-    if (exibirFormulario) {
+    if (exibirFormulario && podeGerenciar) {
         return <CadastroDeProduto produtoInicial={produtoEdicao} onVoltar={() => setExibirFormulario(false)} />;
     }
 
@@ -134,9 +135,9 @@ function CradastroPro() {
                 <main className="products-container">
                     <div className="page__header">
                         <button type="button" className="btn-action btn-action--detail" onClick={() => setProdutoDetalhe(null)}>← Voltar aos produtos</button>
-                        <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar produto</AcaoProduto>
+                        {podeGerenciar && <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar produto</AcaoProduto>}
                     </div>
-                    <DetalheProduto key={item.id} produto={item} onImagemAlterada={img => {
+                    <DetalheProduto key={item.id} produto={item} podeGerenciar={podeGerenciar} onImagemAlterada={img => {
                         const atualizado = { ...item, img, image: imagemProdutoUrl(img) };
                         setProdutoDetalhe(atualizado);
                         setProduto(lista => lista.map(p => p.id === item.id ? atualizado : p));
@@ -167,9 +168,9 @@ function CradastroPro() {
                                 <h1 className="page__title">Produtos</h1>
                             </div>
                         </div>
-                        <button className="btn-primary" onClick={() => abrirFormulario()}>
+                        {podeGerenciar && <button className="btn-primary" onClick={() => abrirFormulario()}>
                             + Novo Produto
-                        </button>
+                        </button>}
                     </div>
 
                     {/* ── Stats ── */}
@@ -200,7 +201,6 @@ function CradastroPro() {
                     {/* ── Search ── */}
                     <div className="cpro-toolbar">
                         <div className="search-box">
-                            <span className="search-box__icon">🔍</span>
                             <input
                                 className="search-box__input"
                                 type="text"
@@ -269,8 +269,10 @@ function CradastroPro() {
                                     {/* Ações */}
                                     <div className="table-row__actions">
                                         <AcaoProduto tipo="detail" onClick={() => setProdutoDetalhe(item)}>Detalhes</AcaoProduto>
-                                        <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar</AcaoProduto>
-                                        <AcaoProduto tipo="delete" disabled={desativando} onClick={() => desativarProduto(item)}>Desativar</AcaoProduto>
+                                        {podeGerenciar && <>
+                                            <AcaoProduto tipo="edit" onClick={() => abrirFormulario(item)}>Editar</AcaoProduto>
+                                            <AcaoProduto tipo="delete" disabled={desativando} onClick={() => desativarProduto(item)}>Desativar</AcaoProduto>
+                                        </>}
                                     </div>
                                 </div>
                             ))

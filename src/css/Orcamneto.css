@@ -1807,3 +1807,11 @@ html, body {
   margin-top: 12px;
   margin-bottom: 8px;
 }
+.orc-paleta-cores { margin: 16px 0; }
+.orc-paleta-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.orc-paleta-opcoes button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 8px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  color: inherit; cursor: pointer; font: inherit; font-size: 12px;
+}
+.orc-paleta-opcoes button[aria-pressed="true"] { border-color: var(--color-border); background: var(--color-surface-alt); }

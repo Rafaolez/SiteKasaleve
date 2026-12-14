@@ -21,6 +21,7 @@ function dadosIniciais(produto) {
     descricao: produto?.descricao ?? '',
     img: produto?.img ?? '',
     categoriaId: String(produto?.categoriaId ?? ''),
+    aluminioCorId: String(produto?.aluminioCorId ?? ''),
     sku: produto?.sku ?? '',
     precoVenda: produto ? moeda.format(produto.valorFinal ?? 0) : '',
     precoLojista: produto ? moeda.format(produto.valorLogista ?? 0) : '',
@@ -56,8 +57,11 @@ function CadastroDeProduto({ onVoltar, produtoInicial }) {
   }, [arquivoImagem]);
 
   const [categorias, setCategorias] = useState([]);
+  const [cores, setCores] = useState(null);
   useEffect(() => {
     api.get('/api/categorias').then(setCategorias)
+      .catch(err => setToast({ show: true, message: err.message, type: 'error' }));
+    api.get('/api/cores-aluminio').then(setCores)
       .catch(err => setToast({ show: true, message: err.message, type: 'error' }));
   }, []);
 
@@ -140,6 +144,10 @@ function CadastroDeProduto({ onVoltar, produtoInicial }) {
         descricao: formData.descricao || null,
         img: arquivoImagem ? null : imagem || null,
         categoriaId: formData.categoriaId ? parseInt(formData.categoriaId) : null,
+        ...(cores && {
+          aluminioCorId: formData.aluminioCorId ? Number(formData.aluminioCorId) : null,
+          atualizarCorAluminio: true,
+        }),
         valorLogista: Number(formData.precoLojista.replace(/\D/g, "")) / 100,
         valorFinal: parseFloat(formData.precoVenda.replace(/\D/g, "")) / 100,
         ativo: formData.ativo === "true",
@@ -267,10 +275,19 @@ function CadastroDeProduto({ onVoltar, produtoInicial }) {
 
           <div className="cc-row cc-row--3">
             <div className={fieldClass("categoriaId")}>
-              <label className="cc-label">Categoria</label>
-              <select name="categoriaId" value={formData.categoriaId} onChange={handleChange} className="cc-input cc-select">
-                <option value="">Selecione</option>
-                {categorias.map((cat) => <option key={cat.id} value={cat.id}>{cat.nome}</option>)}
+              <label className="cc-label" htmlFor="produto-categoria">Categoria</label>
+              <select id="produto-categoria" name="categoriaId" value={formData.categoriaId} onChange={handleChange} className="cc-input cc-select">
+                <option value="">Sem categoria</option>
+                {categorias.filter(cat => cat.ativo !== false || String(cat.id) === String(produtoInicial?.categoriaId))
+                  .map(cat => <option key={cat.id} value={cat.id}>{cat.nome}{cat.ativo === false ? ' (inativa)' : ''}</option>)}
+              </select>
+            </div>
+            <div className={fieldClass("aluminioCorId")}>
+              <label className="cc-label" htmlFor="produto-cor">Cor do produto</label>
+              <select id="produto-cor" name="aluminioCorId" value={formData.aluminioCorId} onChange={handleChange}
+                className="cc-input cc-select" disabled={!cores}>
+                <option value="">Sem cor definida</option>
+                {cores?.map(cor => <option key={cor.id} value={cor.id}>{cor.nome}</option>)}
               </select>
             </div>
             <div className={fieldClass("sku")}>

@@ -5,7 +5,8 @@ import React, { useState, useContext, useMemo, useEffect, useCallback } from 're
 import { Link } from 'react-router-dom';
 import { AuthContext } from './Context/AuthContext';
 import { consultarCatalogo } from '../services/comercial';
-import CoresVariacao from '../components/CoresVariacao';
+import CorProduto from '../components/CoresVariacao';
+import { opcoesDeMedida } from '../utils/opcoesProduto';
 import { api, imagemProdutoUrl } from '../services/api';
 
 
@@ -33,7 +34,7 @@ function temVariacaoParaTampo(produto, tampo) {
   return (produto.variacoes || []).some(v => v.tampo === tampo);
 }
 
-async function gerarPDF(itensCarrinho, { desconto, frete, total, notas }) {
+async function gerarPDF(itensCarrinho, { desconto, total, notas }) {
   const { default: jsPDF } = await import('jspdf');
   const imagens = {};
   await Promise.all(itensCarrinho.map(async (item) => {
@@ -147,8 +148,8 @@ async function gerarPDF(itensCarrinho, { desconto, frete, total, notas }) {
     doc.setFont('helvetica', 'normal'); doc.text('DESCONTO', bX + 5, y + 6.5);
     doc.text(`- R$ ${fmtPDF(desconto)}`, R - 4, y + 6.5, { align: 'right' }); y += 10;
   }
-  doc.setFillColor(248, 248, 248); doc.rect(bX, y, bW, 10, 'FD'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30, 30, 30); doc.text('FRETE ESTIMADO', bX + 5, y + 6.5);
-  doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0); doc.text(`R$ ${fmtPDF(frete)}`, R - 4, y + 6.5, { align: 'right' }); y += 14;
+  doc.setFillColor(248, 248, 248); doc.rect(bX, y, bW, 10, 'FD'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30, 30, 30); doc.text('FRETE', bX + 5, y + 6.5);
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0); doc.text('A combinar', R - 4, y + 6.5, { align: 'right' }); y += 14;
 
   doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.5); doc.line(bX, y - 4, R, y - 4); doc.setFillColor(25, 25, 25); doc.rect(bX, y, bW, 12, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255); doc.text('TOTAL GERAL', bX + 5, y + 8);
@@ -157,7 +158,7 @@ async function gerarPDF(itensCarrinho, { desconto, frete, total, notas }) {
   // ── OBSERVAÇÕES ──
   doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.text('OBSERVACOES:', M, y); y += 4;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(50, 50, 50);
-  ['- Valores sujeitos a alteracao apos o prazo de validade.', '- Frete estimado. Valor final definido apos confirmacao de endereco.', '- Producao iniciada apos aprovacao do orcamento e sinal conforme combinado.', '- Prazo de producao: a combinar.'].forEach(o => { doc.text(o, M, y + 3); y += 3.8; });
+  ['- Valores sujeitos a alteracao apos o prazo de validade.', '- Producao iniciada apos aprovacao do orcamento e sinal conforme combinado.', '- Prazo de producao: a combinar.'].forEach(o => { doc.text(o, M, y + 3); y += 3.8; });
 
   if (notas.trim()) {
     const linhas = doc.splitTextToSize(notas.trim(), W);
@@ -211,10 +212,8 @@ function TelaDetalhe({ produto, onVoltar, onAddCarrinho, erro, adicionando }) {
 
   const handleTampo = (t) => { if (!tampoDisponivel || !temVariacaoParaTampo(produto, t)) return; setTampoSel(t); setMedidaIdx(0); };
 
-  const multiplasVars = (produto.variacoes || []).length > 1;
-  const tamposMulti = tamposExibidos && tamposExibidos.length > 1;
-  const medidasMulti = varsFiltradas.length > 1;
-  const temMedidaSemTampo = !eMesa && medidasMulti;
+  const medidas = opcoesDeMedida(varsFiltradas, varAtual);
+  const temVariacoesSemMedida = !medidas.length && varsFiltradas.length > 1;
 
   function adicionar() {
     if (!precoDisponivel || !tampoDisponivel) return;
@@ -244,7 +243,7 @@ function TelaDetalhe({ produto, onVoltar, onAddCarrinho, erro, adicionando }) {
             <p className="detalhe-desc">{produto.descricao}</p>
             {loggedin ? (
               <>
-                {eMesa && tamposMulti && (
+                {tamposExibidos.length > 0 && (
                   <div className="detalhe-variacoes">
                     <label className="detalhe-variacoes__label">Tipo de Tampo:</label>
                     <div className="detalhe-variacoes__opts">
@@ -260,23 +259,23 @@ function TelaDetalhe({ produto, onVoltar, onAddCarrinho, erro, adicionando }) {
                     </div>
                   </div>
                 )}
-                {eMesa && medidasMulti && tampoDisponivel && (
+                {medidas.length > 0 && (
                   <div className="detalhe-variacoes">
                     <label className="detalhe-variacoes__label">Medida:</label>
                     <div className="detalhe-variacoes__opts">
-                      {varsFiltradas.map((v, i) => (
-                        <button key={i} className={`detalhe-variacao-btn ${medidaIdx === i ? 'detalhe-variacao-btn--active' : ''}`} onClick={() => setMedidaIdx(i)}>
-                          {v.descricao || v.sku || `Opção ${i + 1}`}
+                      {medidas.map(({ texto, indice, selecionada }) => (
+                        <button key={texto} className={`detalhe-variacao-btn ${selecionada ? 'detalhe-variacao-btn--active' : ''}`} aria-pressed={selecionada} onClick={() => setMedidaIdx(indice)}>
+                          {texto}
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
-                {!eMesa && multiplasVars && (
+                {temVariacoesSemMedida && (
                   <div className="detalhe-variacoes">
-                    <label className="detalhe-variacoes__label">{temMedidaSemTampo ? 'Medida:' : 'Variação:'}</label>
+                    <label className="detalhe-variacoes__label">Variação:</label>
                     <div className="detalhe-variacoes__opts">
-                      {produto.variacoes.map((v, i) => (
+                      {varsFiltradas.map((v, i) => (
                         <button key={i} className={`detalhe-variacao-btn ${medidaIdx === i ? 'detalhe-variacao-btn--active' : ''}`} onClick={() => setMedidaIdx(i)}>
                           {v.descricao || v.sku || `Opção ${i + 1}`}
                         </button>
@@ -304,8 +303,7 @@ function TelaDetalhe({ produto, onVoltar, onAddCarrinho, erro, adicionando }) {
                   </div>
                 </div>
                 <div className="detalhe-separador" />
-                <CoresVariacao variacoes={varsFiltradas} atual={varAtual} onSelecionar={setMedidaIdx} />
-                <p>{varAtual?.descricao}</p>
+                <CorProduto cor={produto.cor} />
                 {erro && <p role="alert">{erro}</p>}
                 <button className="btn-add-carrinho" onClick={adicionar} disabled={adicionando || !tampoDisponivel || !precoDisponivel}>Adicionar ao Carrinho</button>
               </>
@@ -340,7 +338,7 @@ function TelaCheckout({ carrinho, carregarCarrinho, onVoltar }) {
   const [mensagem, setMensagem] = useState('');
 
   useEffect(() => {
-    api.get('/api/clientes').then(setClientes).catch(err => setMensagem(err.message));
+    api.get('/api/clientes').then(lista => setClientes(lista.filter(cliente => cliente.status === 'Ativo'))).catch(err => setMensagem(err.message));
   }, []);
 
   async function salvarCotacao() {
@@ -353,7 +351,7 @@ function TelaCheckout({ carrinho, carregarCarrinho, onVoltar }) {
     setMensagem('');
     try {
       const dados = await api.post('/api/carrinho/finalizar', {
-        clienteId: Number(clienteId), frete: Math.round(frete * 100) / 100, observacoes: notas || null
+        clienteId: Number(clienteId), observacoes: notas || null
       });
       setOrcamentoId(dados.orcamentoId);
       await carregarCarrinho();
@@ -365,8 +363,7 @@ function TelaCheckout({ carrinho, carregarCarrinho, onVoltar }) {
   }
   const subtotal = carrinho.reduce((a, i) => a + (i.preco * i.qtd), 0);
   const desconto = 0;
-  const frete = carrinho.length > 0 ? (subtotal - desconto) * 0.085 : 0;
-  const total = subtotal - desconto + frete;
+  const total = subtotal - desconto;
   const totalItens = carrinho.reduce((a, i) => a + i.qtd, 0);
   async function atualizarItem(id, quantidade) {
     if (salvando) return;
@@ -384,7 +381,7 @@ function TelaCheckout({ carrinho, carregarCarrinho, onVoltar }) {
     if (!carrinho.length || salvando) return;
     setSalvando(true);
     try {
-      await gerarPDF(carrinho, { desconto, frete, total, notas });
+      await gerarPDF(carrinho, { desconto, total, notas });
 
     } catch (err) {
       setMensagem(err.message);
@@ -421,7 +418,7 @@ function TelaCheckout({ carrinho, carregarCarrinho, onVoltar }) {
             {mensagem && <p role="status">{mensagem}</p>}
             <div className="cart-notes"><label className="cart-notes__label">Observações do pedido</label><textarea className="cart-notes__textarea" placeholder="Ex: Entregar após as 14h..." value={notas} onChange={e => setNotas(e.target.value)} rows={3} /></div>
           </div>
-          <div className="cart-summary"><div className="cart-summary__card"><h2 className="cart-summary__title">Resumo do Pedido</h2><div className="cart-summary__rows"><div className="cart-summary__row"><span>Subtotal ({totalItens} itens)</span><span>{formatPrice(subtotal)}</span></div><div className="cart-summary__row"><span>Frete estimado</span><span>{formatPrice(frete)}</span></div></div><div className="cart-summary__divider" /><div className="cart-summary__total"><span>Total</span><span className="cart-summary__total-value">{formatPrice(total)}</span></div><p className="cart-summary__frete-note">*Frete calculado automaticamente.</p><button className="cart-summary__btn" onClick={finalizar}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>Prévia em PDF</button><button className="cart-summary__btn-sec" onClick={onVoltar}>Continuar Comprando</button><div className="cart-summary__badges"><div className="cart-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="3" width="15" height="13" /><polygon points="16 8 20 8 23 11 23 16 16 16 16 8" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg><span>Frete calculado</span></div><div className="cart-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg><span>Orçamento seguro</span></div><div className="cart-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 12 20 22 4 22 4 12" /><rect x="2" y="7" width="20" height="5" /></svg><span>Personalizado</span></div></div></div></div>
+          <div className="cart-summary"><div className="cart-summary__card"><h2 className="cart-summary__title">Resumo do Pedido</h2><div className="cart-summary__rows"><div className="cart-summary__row"><span>Subtotal ({totalItens} itens)</span><span>{formatPrice(subtotal)}</span></div><div className="cart-summary__row"><span>Frete</span><span>A combinar</span></div></div><div className="cart-summary__divider" /><div className="cart-summary__total"><span>Total</span><span className="cart-summary__total-value">{formatPrice(total)}</span></div><button className="cart-summary__btn" onClick={finalizar}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>Prévia em PDF</button><button className="cart-summary__btn-sec" onClick={onVoltar}>Continuar Comprando</button><div className="cart-summary__badges"><div className="cart-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg><span>Orçamento seguro</span></div><div className="cart-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 12 20 22 4 22 4 12" /><rect x="2" y="7" width="20" height="5" /></svg><span>Personalizado</span></div></div></div></div>
         </div>
       )}
     </div></div>

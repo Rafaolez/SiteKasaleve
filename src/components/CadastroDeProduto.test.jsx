@@ -15,9 +15,12 @@ jest.mock('./MenuDeLado', () => () => null);
 beforeEach(() => api.get.mockResolvedValue([]));
 
 async function preencherProduto() {
-  api.get.mockResolvedValue([{ id: 1, nome: 'Móveis' }]);
+  api.get.mockImplementation(async rota => rota === '/api/categorias'
+    ? [{ id: 1, nome: 'Móveis' }] : [{ id: 2, nome: 'Azul' }]);
   render(<CadastroDeProduto />);
   await screen.findByRole('option', { name: 'Móveis' });
+  await screen.findByRole('option', { name: 'Azul' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Cor do produto' }), { target: { value: '2' } });
 
   fireEvent.change(screen.getByPlaceholderText('Ex: Camiseta Polo'), { target: { value: 'Cadeira' } });
   fireEvent.change(screen.getByLabelText('SKU'), { target: { value: '0123' } });
@@ -41,7 +44,7 @@ test('valida a imagem, mostra a prévia e envia o endereço ao salvar', async ()
   expect(screen.getByRole('img', { name: 'Prévia da imagem do produto' })).toHaveAttribute('src', img);
   fireEvent.click(salvar);
   await waitFor(() => expect(campo).toHaveValue(''));
-  expect(api.post).toHaveBeenCalledWith('/api/produtos', expect.objectContaining({ img, sku: '0123' }));
+  expect(api.post).toHaveBeenCalledWith('/api/produtos', expect.objectContaining({ img, sku: '0123', aluminioCorId: 2 }));
 });
 
 test('envia a foto escolhida no computador junto com o cadastro', async () => {
@@ -100,12 +103,26 @@ test('abre detalhes e edição pela lista de produtos', async () => {
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/categorias'));
 });
 
+test.each(['Chefa', 'GerenteVendas', 'ADM'])('%s consulta produtos sem ações de gestão', async role => {
+  api.get.mockResolvedValue([]);
+  api.listAll.mockImplementation(async path => path === '/api/produtos'
+    ? [{ produtoId: 9, nome: 'Cadeira', sku: '0123', valorFinal: 250, valorLogista: 200 }] : []);
+  render(<AuthContext.Provider value={{ loggedin: true, role }}><CadastroPro /></AuthContext.Provider>);
+  const detalhes = await screen.findByRole('button', { name: 'Detalhes' });
+  expect(screen.queryByRole('button', { name: /novo produto|editar|desativar/i })).not.toBeInTheDocument();
+  fireEvent.click(detalhes);
+  expect(screen.getByRole('heading', { name: 'Cadeira' })).toBeInTheDocument();
+  expect(screen.queryByLabelText(/foto do computador/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /editar produto|adicionar variação/i })).not.toBeInTheDocument();
+  await screen.findByText('Nenhuma variação cadastrada.');
+});
+
 test('troca a foto e cadastra os dados e preços de uma variação pela ficha', async () => {
   api.listAll.mockResolvedValue([]);
   api.putForm.mockResolvedValue({ img: '/Imagens/nova.png' });
   api.post.mockImplementation(async (_path, dados) => ({ ...dados, produtoVariacaoId: 3 }));
   const onImagemAlterada = jest.fn();
-  render(<DetalheProduto produto={{ id: 9, title: 'Mesa', image: '/Imagens/atual.png', price: 250, valorLogista: 200 }}
+  render(<DetalheProduto podeGerenciar produto={{ id: 9, title: 'Mesa', image: '/Imagens/atual.png', price: 250, valorLogista: 200 }}
     onImagemAlterada={onImagemAlterada} />);
   expect(screen.getByRole('img', { name: 'Mesa' })).toHaveAttribute('src', '/Imagens/atual.png');
   const arquivo = new File(['foto'], 'nova.png', { type: 'image/png' });
@@ -156,25 +173,24 @@ test('edita campos de uma variação existente e confirma sua exclusão', async 
   api.delete.mockResolvedValue(null);
   const confirmar = jest.spyOn(window, 'confirm').mockReturnValue(true);
   try {
-    render(<DetalheProduto produto={{ id: 9, title: 'Mesa', price: 250, valorLogista: 200 }} />);
+    render(<DetalheProduto podeGerenciar produto={{ id: 9, title: 'Mesa', price: 250, valorLogista: 200 }} />);
     fireEvent.click((await screen.findByText('Madeira', { selector: 'summary strong' })).closest('summary'));
     fireEvent.click(screen.getByRole('button', { name: 'Editar variação' }));
     expect(screen.getByLabelText('Qual é o tipo de tampo?')).toHaveValue('Madeira');
     expect(screen.getByLabelText('Valor cliente final (R$)')).toHaveValue('350');
     fireEvent.change(screen.getByRole('combobox', { name: 'Adicionar tipo de variação' }), { target: { value: 'medida' } });
     fireEvent.change(screen.getByLabelText('Qual é a medida?'), { target: { value: '180 cm' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Cor do alumínio' }), { target: { value: '2' } });
+    expect(screen.queryByRole('combobox', { name: 'Cor do alumínio' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await screen.findByText('Variação atualizada.');
     expect(api.put).toHaveBeenCalledWith('/api/variacoes/3', {
-      nomeOpcao: 'Madeira · 180 cm · Azul', tampo: 'Madeira', medida: '180 cm', tipoPe: null,
-      aluminioCorId: 2, atualizarCorAluminio: true,
+      nomeOpcao: 'Madeira · 180 cm', tampo: 'Madeira', medida: '180 cm', tipoPe: null,
       valorLogista: 250, valorFinal: 350,
     });
     fireEvent.click(screen.getByRole('button', { name: 'Excluir variação' }));
     expect(await screen.findByText('Variação excluída do catálogo.')).toBeInTheDocument();
     expect(api.delete).toHaveBeenCalledWith('/api/variacoes/3');
-    expect(screen.queryByText('Madeira · 180 cm · Azul', { selector: 'summary strong' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Madeira · 180 cm', { selector: 'summary strong' })).not.toBeInTheDocument();
   } finally {
     confirmar.mockRestore();
   }
